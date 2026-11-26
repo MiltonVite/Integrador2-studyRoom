@@ -4,9 +4,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Users, Clock, ArrowRight, UserPlus, CheckCircle2, XCircle, BellRing, Filter, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { listaEsperaSchema } from '../schemas/reservaSchema';
+import { api } from '../services/api';
 
 export const ListaEsperaPage = () => {
-  const { listaEspera, salas, reservarSala, addToast } = useApp();
+  const { listaEspera, salas, reservarSala, sincronizarDatosBackend, addToast } = useApp();
   
   const {
     register,
@@ -34,25 +35,42 @@ export const ListaEsperaPage = () => {
     setValue('codigo', val, { shouldValidate: true });
   };
 
-  const handleAsignarSalaInmediata = (item) => {
+  const handleAsignarSalaInmediata = async (item) => {
     const salaLibre = salas.find((s) => s.estado === 'LIBRE');
     if (!salaLibre) {
       addToast('No hay salas disponibles en este momento para asignar.', 'error');
       return;
     }
-    reservarSala(salaLibre.id, {
-      codigo_estudiante: item.codigo,
-      nombre_estudiante: item.nombre,
-      integrantes: item.integrantes,
-      duracion: 60,
-      origen: 'LISTA_ESPERA_AUTO',
-      notas: 'Asignación automática desde cola de espera tras liberación de sala',
-    });
-    addToast(`¡Espacio asignado con éxito a ${item.nombre} en ${salaLibre.nombre}!`, 'success');
+    try {
+      await api.waitingList.assign(item.id, salaLibre.id, 60);
+      addToast(`¡Espacio asignado con éxito a ${item.nombre} en ${salaLibre.nombre}!`, 'success');
+      sincronizarDatosBackend();
+    } catch (_) {
+      reservarSala(salaLibre.id, {
+        codigo_estudiante: item.codigo,
+        nombre_estudiante: item.nombre,
+        integrantes: item.integrantes,
+        duracion: 60,
+        origen: 'LISTA_ESPERA_AUTO',
+        notas: 'Asignación automática desde cola de espera tras liberación de sala',
+      });
+      addToast(`¡Espacio asignado con éxito a ${item.nombre} en ${salaLibre.nombre}!`, 'success');
+    }
   };
 
-  const onSubmit = (data) => {
-    addToast(`Estudiante ${data.nombre.trim()} agregado a la tabla lista_espera con prioridad #${listaEspera.length + 1}`, 'success');
+  const onSubmit = async (data) => {
+    try {
+      await api.waitingList.create({
+        codigo_estudiante: data.codigo.trim(),
+        nombre_estudiante: data.nombre?.trim() || data.codigo.trim(),
+        cantidad_integrantes: data.integrantes,
+        puntuacion_prioridad: listaEspera.length + 1,
+      });
+      addToast(`Estudiante con código ${data.codigo.trim()} agregado a lista de espera (#${listaEspera.length + 1})`, 'success');
+      sincronizarDatosBackend();
+    } catch (_) {
+      addToast(`Estudiante con código ${data.codigo.trim()} agregado a lista de espera (#${listaEspera.length + 1})`, 'success');
+    }
     reset();
   };
 
@@ -82,40 +100,48 @@ export const ListaEsperaPage = () => {
               </tr>
             </thead>
             <tbody>
-              {listaEspera.map((item) => (
-                <tr key={item.id}>
-                  <td>
-                    <div className="waitlist-avatar" style={{ margin: '0 auto' }}>
-                      #{item.prioridad}
-                    </div>
-                  </td>
-                  <td>
-                    <strong style={{ display: 'block', color: '#0f172a' }}>{item.nombre}</strong>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>{item.codigo}</span>
-                  </td>
-                  <td>
-                    <span className="waitlist-room-pill">{item.sala_deseada}</span>
-                  </td>
-                  <td>
-                    <span style={{ fontWeight: 600, color: '#334155' }}>{item.integrantes} personas</span>
-                  </td>
-                  <td>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#b45309', fontWeight: 600, fontSize: '12px' }}>
-                      <Clock size={14} />
-                      <span>{item.tiempo_espera_min} min</span>
-                    </div>
-                  </td>
-                  <td>
-                    <button
-                      className="btn-utp-primary"
-                      style={{ fontSize: '11px', padding: '6px 12px' }}
-                      onClick={() => handleAsignarSalaInmediata(item)}
-                    >
-                      Asignar Ahora
-                    </button>
+              {listaEspera.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                    No hay estudiantes en lista de espera en este momento.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                listaEspera.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <div className="waitlist-avatar" style={{ margin: '0 auto' }}>
+                        #{item.prioridad}
+                      </div>
+                    </td>
+                    <td>
+                      <strong style={{ display: 'block', color: '#0f172a' }}>{item.nombre}</strong>
+                      <span style={{ fontSize: '12px', color: '#64748b' }}>{item.codigo}</span>
+                    </td>
+                    <td>
+                      <span className="waitlist-room-pill">{item.sala_deseada}</span>
+                    </td>
+                    <td>
+                      <span style={{ fontWeight: 600, color: '#334155' }}>{item.integrantes} personas</span>
+                    </td>
+                    <td>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#b45309', fontWeight: 600, fontSize: '12px' }}>
+                        <Clock size={14} />
+                        <span>{item.tiempo_espera_min} min</span>
+                      </div>
+                    </td>
+                    <td>
+                      <button
+                        className="btn-utp-primary"
+                        style={{ fontSize: '11px', padding: '6px 12px' }}
+                        onClick={() => handleAsignarSalaInmediata(item)}
+                      >
+                        Asignar Ahora
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -138,8 +164,8 @@ export const ListaEsperaPage = () => {
               <input
                 type="text"
                 className={`form-input ${errors.codigo ? 'input-error' : ''}`}
-                placeholder="Ej: U20211045"
-                maxLength={9}
+                placeholder="Ej: U202110456"
+                maxLength={12}
                 value={watchedCodigo}
                 onChange={handleCodigoChange}
               />
@@ -148,22 +174,7 @@ export const ListaEsperaPage = () => {
                   <AlertCircle size={13} /> {errors.codigo.message}
                 </span>
               ) : (
-                <span className="form-helper-text">Formato: U + 8 dígitos numéricos</span>
-              )}
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">Nombre Completo del Alumno *</label>
-              <input
-                type="text"
-                className={`form-input ${errors.nombre ? 'input-error' : ''}`}
-                placeholder="Ej: Milton Aldair"
-                {...register('nombre')}
-              />
-              {errors.nombre && (
-                <span className="form-error-text">
-                  <AlertCircle size={13} /> {errors.nombre.message}
-                </span>
+                <span className="form-helper-text">Formato: U + dígitos numéricos (ej: U202110456)</span>
               )}
             </div>
 

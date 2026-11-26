@@ -15,7 +15,7 @@ import {
 import { useApp } from '../context/AppContext';
 
 export const AlertasPage = () => {
-  const { alertas, liberarSala, addToast } = useApp();
+  const { alertas, liberarSala, resolverAlerta, descartarAlerta, addToast } = useApp();
   const [filterSeverity, setFilterSeverity] = useState('TODAS');
   const [selectedAlerta, setSelectedAlerta] = useState(alertas[0] || null);
 
@@ -26,13 +26,14 @@ export const AlertasPage = () => {
 
   const handleConfirmarLiberacion = () => {
     if (!selectedAlerta) return;
-    const salaId = Number(selectedAlerta.sala_codigo.split('-')[1]) || 5;
-    liberarSala(salaId);
+    resolverAlerta(selectedAlerta.id, 'CONFIRMAR_LIBERACION', 'Liberación confirmada por supervisor');
     addToast(`Sala ${selectedAlerta.sala_nombre} confirmada como LIBRE y reasignada a lista de espera.`, 'success');
   };
 
   const handleMantenerReserva = () => {
-    addToast(`Alerta de ${selectedAlerta.sala_nombre} descartada. Reserva mantenida activa.`, 'warning');
+    if (!selectedAlerta) return;
+    resolverAlerta(selectedAlerta.id, 'MANTENER_RESERVA', 'Reserva confirmada activa');
+    addToast(`Alerta de ${selectedAlerta.sala_nombre} atendida. Reserva mantenida activa.`, 'warning');
   };
 
   return (
@@ -127,41 +128,49 @@ export const AlertasPage = () => {
               </tr>
             </thead>
             <tbody>
-              {filteredAlertas.map((alerta) => (
-                <tr
-                  key={alerta.id}
-                  className={`audit-row ${selectedAlerta?.id === alerta.id ? 'selected' : ''}`}
-                  onClick={() => setSelectedAlerta(alerta)}
-                >
-                  <td>
-                    <span
-                      className={`badge-severity ${
-                        alerta.severidad === 'CRITICA'
-                          ? 'critica'
-                          : alerta.severidad === 'IMPORTANTE'
-                          ? 'importante'
-                          : 'baja'
-                      }`}
-                    >
-                      {alerta.severidad}
-                    </span>
-                  </td>
-                  <td>
-                    <strong style={{ display: 'block', color: '#0f172a', fontSize: '13px' }}>
-                      {alerta.titulo}
-                    </strong>
-                    <span style={{ fontSize: '11px', color: '#64748b' }}>
-                      {alerta.descripcion.slice(0, 70)}...
-                    </span>
-                  </td>
-                  <td>
-                    <span style={{ fontWeight: 700, color: '#0f172a' }}>{alerta.sala_nombre}</span>
-                  </td>
-                  <td>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>{alerta.hora}</span>
+              {filteredAlertas.length === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: '36px', color: '#64748b' }}>
+                    No hay alertas ni incidencias registradas en este momento.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filteredAlertas.map((alerta) => (
+                  <tr
+                    key={alerta.id}
+                    className={`audit-row ${selectedAlerta?.id === alerta.id ? 'selected' : ''}`}
+                    onClick={() => setSelectedAlerta(alerta)}
+                  >
+                    <td>
+                      <span
+                        className={`badge-severity ${
+                          alerta.severidad === 'CRITICA'
+                            ? 'critica'
+                            : alerta.severidad === 'IMPORTANTE'
+                            ? 'importante'
+                            : 'baja'
+                        }`}
+                      >
+                        {alerta.severidad}
+                      </span>
+                    </td>
+                    <td>
+                      <strong style={{ display: 'block', color: '#0f172a', fontSize: '13px' }}>
+                        {alerta.titulo}
+                      </strong>
+                      <span style={{ fontSize: '11px', color: '#64748b' }}>
+                        {alerta.descripcion.slice(0, 70)}...
+                      </span>
+                    </td>
+                    <td>
+                      <span style={{ fontWeight: 700, color: '#0f172a' }}>{alerta.sala_nombre}</span>
+                    </td>
+                    <td>
+                      <span style={{ fontSize: '12px', color: '#64748b' }}>{alerta.hora}</span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

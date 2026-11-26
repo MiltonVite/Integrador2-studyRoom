@@ -187,7 +187,8 @@ CREATE TABLE reservas (
     id SERIAL PRIMARY KEY,
     id_reserva_externa VARCHAR(100) UNIQUE,  -- ID recibido desde la app externa de la universidad
     sala_id INT NOT NULL REFERENCES salas(id) ON DELETE RESTRICT,
-    usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT, -- Titular de la reserva
+    usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT, -- Personal u operador que gestionó la reserva
+    codigo_estudiante VARCHAR(50),           -- Código institucional del alumno titular (ej: U202110456)
     estado_id INT NOT NULL REFERENCES estados_reserva(id) ON DELETE RESTRICT,
     origen_id INT NOT NULL REFERENCES origenes_reserva(id) ON DELETE RESTRICT,
     cantidad_integrantes INT NOT NULL DEFAULT 1 CHECK (cantidad_integrantes > 0), -- Cantidad declarada de personas
@@ -205,6 +206,7 @@ CREATE TABLE reservas (
 
 CREATE INDEX idx_reservas_sala_horas ON reservas(sala_id, hora_inicio, hora_fin);
 CREATE INDEX idx_reservas_estado_id ON reservas(estado_id);
+CREATE INDEX idx_reservas_codigo_estudiante ON reservas(codigo_estudiante);
 CREATE INDEX idx_reservas_id_externa ON reservas(id_reserva_externa);
 CREATE INDEX idx_reservas_usuario_id ON reservas(usuario_id);
 CREATE INDEX idx_reservas_eliminado_en ON reservas(eliminado_en) WHERE eliminado_en IS NULL;
@@ -213,14 +215,15 @@ CREATE INDEX idx_reservas_eliminado_en ON reservas(eliminado_en) WHERE eliminado
 CREATE TABLE reserva_integrantes (
     id SERIAL PRIMARY KEY,
     reserva_id INT NOT NULL REFERENCES reservas(id) ON DELETE RESTRICT,
-    usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
+    codigo_estudiante VARCHAR(50),           -- Código del alumno acompañante (ej: U202110456)
+    usuario_id INT REFERENCES usuarios(id) ON DELETE RESTRICT,
     asistio BOOLEAN DEFAULT FALSE,
     agregado_en TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    eliminado_en TIMESTAMP WITH TIME ZONE DEFAULT NULL,
-    CONSTRAINT uq_reserva_integrante UNIQUE (reserva_id, usuario_id)
+    eliminado_en TIMESTAMP WITH TIME ZONE DEFAULT NULL
 );
 
 CREATE INDEX idx_reserva_integrantes_reserva_id ON reserva_integrantes(reserva_id);
+CREATE INDEX idx_reserva_integrantes_codigo ON reserva_integrantes(codigo_estudiante);
 
 -- 3.5 Estados de Lista de Espera
 CREATE TABLE estados_lista_espera (
@@ -233,7 +236,9 @@ CREATE TABLE estados_lista_espera (
 -- 3.6 Lista de Espera Inteligente
 CREATE TABLE lista_espera (
     id SERIAL PRIMARY KEY,
-    usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT,
+    usuario_id INT NOT NULL REFERENCES usuarios(id) ON DELETE RESTRICT, -- Personal que registra en cola
+    codigo_estudiante VARCHAR(50),           -- Código del alumno en espera (ej: U202110456)
+    nombre_estudiante VARCHAR(150),          -- Nombre o referencia del alumno
     sala_id INT REFERENCES salas(id) ON DELETE RESTRICT, -- Sala específica o NULL para cualquier sala
     tipo_sala_id INT REFERENCES tipos_sala(id) ON DELETE RESTRICT, -- Tipo preferido
     estado_id INT NOT NULL REFERENCES estados_lista_espera(id) ON DELETE RESTRICT,
@@ -247,6 +252,7 @@ CREATE TABLE lista_espera (
 );
 
 CREATE INDEX idx_lista_espera_estado_id ON lista_espera(estado_id, creado_en);
+CREATE INDEX idx_lista_espera_codigo_est ON lista_espera(codigo_estudiante);
 CREATE INDEX idx_lista_espera_usuario_id ON lista_espera(usuario_id);
 
 -- =============================================================================
@@ -423,6 +429,28 @@ INSERT INTO estados_sala (codigo, nombre, descripcion) VALUES
 ('LIMPIEZA', 'En Limpieza', 'La sala está en proceso de limpieza y desinfección'),
 ('DESHABILITADA', 'Deshabilitada', 'La sala se encuentra fuera de servicio');
 
+-- 3.1 Pabellones
+INSERT INTO pabellones (nombre, codigo, ubicacion) VALUES
+('Pabellón A', 'PAB-A', 'Campus Piura');
+
+-- 3.2 Salas Físicas (Salas 101 a 106 - Estado Inicial Disponible)
+INSERT INTO salas (pabellon_id, tipo_sala_id, estado_id, nombre, codigo, piso, capacidad_minima, capacidad_maxima, descripcion) VALUES
+(1, 1, 1, 'Sala 101', 'SALA-A101', 1, 1, 6, 'Equipada con PC, pizarra acrílica y tomas eléctricas.'),
+(1, 1, 1, 'Sala 102', 'SALA-A102', 1, 1, 6, 'Equipada con PC, pizarra acrílica y tomas eléctricas.'),
+(1, 1, 1, 'Sala 103', 'SALA-A103', 1, 1, 6, 'Equipada con PC, pizarra acrílica y tomas eléctricas.'),
+(1, 1, 1, 'Sala 104', 'SALA-A104', 1, 1, 6, 'Equipada con PC, pizarra acrílica y tomas eléctricas.'),
+(1, 1, 1, 'Sala 105', 'SALA-A105', 1, 1, 6, 'Equipada con PC, pizarra acrílica y tomas eléctricas.'),
+(1, 1, 1, 'Sala 106', 'SALA-A106', 1, 1, 6, 'Equipada con PC, pizarra acrílica y tomas eléctricas.');
+
+-- 3.3 Cámaras de Monitoreo
+INSERT INTO camaras (sala_id, codigo_camara, ip_camara, url_stream) VALUES
+(1, 'CAM-A101', '192.168.1.101', 'rtsp://admin:stream2026@192.168.1.101:554/live/ch1'),
+(2, 'CAM-A102', '192.168.1.102', 'rtsp://admin:stream2026@192.168.1.102:554/live/ch1'),
+(3, 'CAM-A103', '192.168.1.103', 'rtsp://admin:stream2026@192.168.1.103:554/live/ch1'),
+(4, 'CAM-A104', '192.168.1.104', 'rtsp://admin:stream2026@192.168.1.104:554/live/ch1'),
+(5, 'CAM-A105', '192.168.1.105', 'rtsp://admin:stream2026@192.168.1.105:554/live/ch1'),
+(6, 'CAM-A106', '192.168.1.106', 'rtsp://admin:stream2026@192.168.1.106:554/live/ch1');
+
 -- 4. Estados de Reserva
 INSERT INTO estados_reserva (codigo, nombre, descripcion) VALUES
 ('CONFIRMADA', 'Confirmada', 'Reserva creada y confirmada a la espera de inicio'),
@@ -470,6 +498,6 @@ INSERT INTO configuraciones_sistema (clave, valor, descripcion) VALUES
 ('INTERVALO_ANALISIS_SEGUNDOS', '10', 'Frecuencia de captura y procesamiento de IA en segundos');
 
 -- 10. Usuario Administrador Inicial (Acceso al Sistema)
--- Contraseña de prueba por defecto: 'admin123' (hash bcrypt)
+-- Contraseña por defecto: 'admin123' (hash bcrypt verificado)
 INSERT INTO usuarios (codigo_institucional, nombre_completo, correo, password_hash, rol_id, departamento, telefono) VALUES
-('ADM001', 'Administrador General', 'admin@universidad.edu.pe', '$2b$12$K8yXv1WzQvE9kP0tH3y6euZ.mD0zRkI7sVjJ1r1WqLz6.JtF/e4lq', 1, 'Dirección de Tecnologías de la Información', '+51987654321');
+('ADM001', 'Administrador General', 'admin@universidad.edu.pe', '$2b$12$V0I3xB9M1Xpe.UrFcokfIuk9FDQv0Y3e1dr0oUOj9H4fU82PJOv6K', 1, 'Dirección de Tecnologías de la Información', '+51987654321');

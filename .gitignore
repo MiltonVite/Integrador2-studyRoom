@@ -57,6 +57,7 @@ postgres_data/
 *.dump
 *.sql.bak
 *.sqlite3
+*.db
 
 # Archivos del Sistema Operativo
 .DS_Store

@@ -10,7 +10,7 @@ export const ModalConfirmarLiberacion = ({ isOpen, onClose, sala }) => {
   if (!isOpen || !sala) return null;
 
   const handleConfirmar = () => {
-    liberarSala(sala.id);
+    liberarSala(sala.id, motivoLiberacion);
     addToast(
       `Sala ${sala.nombre} liberada correctamente. Motivo registrado: ${motivoLiberacion}.`,
       'success'

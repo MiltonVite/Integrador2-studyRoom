@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   Calendar as CalendarIcon,
   Clock,
@@ -10,76 +10,103 @@ import {
   XCircle,
   AlertCircle,
   DoorOpen,
+  Trash2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ModalNuevaReserva } from '../components/ModalNuevaReserva';
-import { ModalConfirmarLiberacion } from '../components/ModalConfirmarLiberacion';
 import { tienePermiso, PERMISOS } from '../utils/permisos';
 
 export const ReservasPage = () => {
-  const { salas, usuarioActual } = useApp();
+  const { salas, reservas, cancelarReserva, usuarioActual } = useApp();
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalLiberarOpen, setModalLiberarOpen] = useState(false);
-  const [selectedReserva, setSelectedReserva] = useState({
-    id: 'RES-102',
-    estudiante: 'Andrea Ruiz',
-    codigo_alumno: 'U20199821',
-    sala_nombre: 'Sala 102',
-    sala_id: 2,
-    horario: '09:00 - 11:00',
-    integrantes: 4,
-    estado: 'EN_CURSO',
-    validado_ia: true,
-    personas_detectadas: 4,
-  });
+  const [selectedReserva, setSelectedReserva] = useState(null);
+  const [fechaFiltro, setFechaFiltro] = useState(new Date().toISOString().split('T')[0]);
 
-  const hours = ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00'];
-
-  const timelineData = [
-    {
-      sala: 'Sala 101',
-      reservas: [
-        { id: 'r1', inicio: '08:00', fin: '10:00', estudiante: 'U20199821 - Grupal', tipo: 'no-show', color: '#b91c1c' },
-        { id: 'r2', inicio: '12:00', fin: '14:00', estudiante: 'U18274563 - Grupal', tipo: 'normal', color: '#091a36' },
-      ],
-    },
-    {
-      sala: 'Sala 102',
-      reservas: [
-        { id: 'r3', inicio: '09:00', fin: '11:00', estudiante: 'U20199821 - Andrea', tipo: 'active', color: '#091a36' },
-        { id: 'r4', inicio: '12:00', fin: '14:00', estudiante: 'U17283940 - Reunión', tipo: 'normal', color: '#1e293b' },
-      ],
-    },
-    {
-      sala: 'Sala 103',
-      reservas: [
-        { id: 'r5', inicio: '10:00', fin: '12:00', estudiante: 'U19123456 - Estudio', tipo: 'normal', color: '#091a36' },
-        { id: 'r6', inicio: '13:00', fin: '15:00', estudiante: 'U20199821 - Piso 1', tipo: 'normal', color: '#1e293b' },
-      ],
-    },
-    {
-      sala: 'Sala 104',
-      reservas: [
-        { id: 'r7', inicio: '08:00', fin: '09:00', estudiante: 'Grupo A - Examen', tipo: 'no-show', color: '#b91c1c' },
-        { id: 'r8', inicio: '11:00', fin: '13:00', estudiante: 'U20199821 - Proyectos', tipo: 'normal', color: '#091a36' },
-      ],
-    },
-    {
-      sala: 'Sala 105',
-      reservas: [
-        { id: 'r9', inicio: '08:00', fin: '10:00', estudiante: 'U19876543 - Grupal', tipo: 'no-show', color: '#b91c1c' },
-        { id: 'r10', inicio: '12:00', fin: '14:00', estudiante: 'U20199821 - Tesis', tipo: 'normal', color: '#091a36' },
-      ],
-    },
-    {
-      sala: 'Sala 106',
-      reservas: [
-        { id: 'r11', inicio: '10:00', fin: '12:00', estudiante: 'L. Pérez - Grupal', tipo: 'normal', color: '#091a36' },
-      ],
-    },
+  // Horario del campus universitario de 07:00 AM a 09:00 PM (bloques por hora)
+  const hours = [
+    '07:00',
+    '08:00',
+    '09:00',
+    '10:00',
+    '11:00',
+    '12:00',
+    '13:00',
+    '14:00',
+    '15:00',
+    '16:00',
+    '17:00',
+    '18:00',
+    '19:00',
+    '20:00',
+    '21:00',
   ];
 
-  const salaSeleccionadaObj = salas.find((s) => s.id === selectedReserva?.sala_id) || salas[0];
+  // Helper para formatear hora ISO a HH:mm
+  const formatHHmm = (dateStr) => {
+    if (!dateStr) return '--:--';
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) {
+      // Si ya viene en formato HH:mm o similar
+      return dateStr.slice(0, 5);
+    }
+    const h = d.getHours().toString().padStart(2, '0');
+    const m = d.getMinutes().toString().padStart(2, '0');
+    return `${h}:${m}`;
+  };
+
+  // Filtrar reservas que corresponden a la fecha seleccionada
+  const reservasDelDia = useMemo(() => {
+    if (!Array.isArray(reservas)) return [];
+    return reservas.filter((r) => {
+      if (!r.hora_inicio) return false;
+      // Excluir canceladas si se desea, o mantenerlas marcadas
+      const d = new Date(r.hora_inicio);
+      if (isNaN(d.getTime())) return false;
+      const rFecha = d.toISOString().split('T')[0];
+      return rFecha === fechaFiltro;
+    });
+  }, [reservas, fechaFiltro]);
+
+  // Mapear cada sala con sus reservas reales de la BD
+  const timelineData = useMemo(() => {
+    return salas.map((s) => {
+      // Buscar reservas de la base de datos para esta sala en la fecha seleccionada
+      const reservasDeSala = reservasDelDia.filter((r) => Number(r.sala_id) === Number(s.id));
+      return {
+        salaId: s.id,
+        salaNombre: s.nombre,
+        reservas: reservasDeSala,
+      };
+    });
+  }, [salas, reservasDelDia]);
+
+  // KPIs calculados con datos reales de la BD
+  const stats = useMemo(() => {
+    const fechaHoy = new Date().toISOString().split('T')[0];
+    const totalHoy = (reservas || []).filter((r) => {
+      if (!r.hora_inicio) return false;
+      const d = new Date(r.hora_inicio);
+      return !isNaN(d.getTime()) && d.toISOString().split('T')[0] === fechaHoy && r.estado?.codigo !== 'CANCELADA';
+    }).length;
+
+    const enCurso = salas.filter((s) => s.estado === 'OCUPADA' || s.reserva_actual).length;
+    const libres = salas.filter((s) => s.estado === 'LIBRE').length;
+
+    return {
+      totalHoy,
+      enCurso,
+      libres,
+      totalSalas: salas.length,
+    };
+  }, [salas, reservas]);
+
+  const handleCancelarSeleccionada = async () => {
+    if (!selectedReserva) return;
+    if (window.confirm(`¿Estás seguro de cancelar la reserva de ${selectedReserva.codigo_alumno} en ${selectedReserva.sala_nombre}?`)) {
+      await cancelarReserva(selectedReserva.id, 'Cancelación manual por operador');
+      setSelectedReserva(null);
+    }
+  };
 
   return (
     <div className="page-view">
@@ -87,12 +114,26 @@ export const ReservasPage = () => {
       <div className="view-header">
         <div className="view-title-wrap">
           <h1>Gestión de Reservas y Calendario</h1>
-          <p>Supervisión horaria, validación por visión artificial y prevención de No-Shows</p>
+          <p>Supervisión horaria, aforo y administración de espacios presenciales desde la Base de Datos</p>
         </div>
         <div className="view-actions-row">
-          <div className="date-pill">
+          <div className="date-pill" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <CalendarIcon size={16} color="#64748b" />
-            <span>Hoy, 17 Octubre 2026</span>
+            <input
+              type="date"
+              value={fechaFiltro}
+              onChange={(e) => setFechaFiltro(e.target.value)}
+              title="Filtrar fecha del calendario"
+              style={{
+                border: 'none',
+                background: 'transparent',
+                fontSize: '13px',
+                fontWeight: 600,
+                color: '#334155',
+                cursor: 'pointer',
+                outline: 'none',
+              }}
+            />
           </div>
           {tienePermiso(usuarioActual?.rol, PERMISOS.CREAR_RESERVA) && (
             <button className="btn-utp-primary" onClick={() => setModalOpen(true)}>
@@ -112,8 +153,8 @@ export const ReservasPage = () => {
               <CalendarIcon size={18} />
             </div>
           </div>
-          <div className="kpi-value">64</div>
-          <span className="kpi-subtext">Total de bloques programados</span>
+          <div className="kpi-value">{stats.totalHoy < 10 ? `0${stats.totalHoy}` : stats.totalHoy}</div>
+          <span className="kpi-subtext">Total de bloques programados hoy</span>
         </div>
 
         <div className="kpi-card">
@@ -124,79 +165,112 @@ export const ReservasPage = () => {
             </div>
           </div>
           <div className="kpi-value" style={{ color: '#059669' }}>
-            09
+            {stats.enCurso < 10 ? `0${stats.enCurso}` : stats.enCurso}
           </div>
-          <span className="kpi-subtext">Estudiantes en sala</span>
+          <span className="kpi-subtext">Salas ocupadas actualmente</span>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-top-row">
-            <span className="kpi-label">PRÓXIMAS</span>
+            <span className="kpi-label">SALAS LIBRES</span>
             <div className="kpi-icon-pill purple">
-              <Clock size={18} />
+              <DoorOpen size={18} />
             </div>
           </div>
           <div className="kpi-value" style={{ color: '#7c3aed' }}>
-            28
+            {stats.libres < 10 ? `0${stats.libres}` : stats.libres}
           </div>
-          <span className="kpi-subtext">Programadas en la tarde</span>
+          <span className="kpi-subtext">Disponibles de inmediato</span>
         </div>
 
         <div className="kpi-card">
           <div className="kpi-top-row">
-            <span className="kpi-label">NO-SHOW DETECTADOS</span>
-            <div className="kpi-icon-pill red">
-              <UserX size={18} />
+            <span className="kpi-label">TOTAL ESPACIOS</span>
+            <div className="kpi-icon-pill orange">
+              <Clock size={18} />
             </div>
           </div>
-          <div className="kpi-value" style={{ color: '#dc2626' }}>
-            04
-          </div>
-          <span className="kpi-subtext">Liberadas automáticamente</span>
+          <div className="kpi-value">{stats.totalSalas < 10 ? `0${stats.totalSalas}` : stats.totalSalas}</div>
+          <span className="kpi-subtext">Salas registradas en campus</span>
         </div>
       </div>
 
       {/* Grid Principal: Timeline + Detalle */}
       <div className="dashboard-layout" style={{ gridTemplateColumns: '1fr 340px' }}>
         {/* Matriz de Tiempo */}
-        <div className="timeline-container">
-          <div className="timeline-header-hours">
-            <div style={{ textAlign: 'left', color: '#0f172a' }}>SALA</div>
+        <div className="timeline-container" style={{ overflowX: 'auto' }}>
+          <div
+            className="timeline-header-hours"
+            style={{
+              gridTemplateColumns: `100px repeat(${hours.length}, minmax(75px, 1fr))`,
+            }}
+          >
+            <div style={{ textAlign: 'left', color: '#0f172a', fontWeight: 700 }}>SALA</div>
             {hours.map((h) => (
               <div key={h}>{h}</div>
             ))}
           </div>
 
-          {timelineData.map((row, idx) => (
-            <div key={idx} className="timeline-row">
-              <div className="timeline-room-label">{row.sala}</div>
+          {timelineData.map((row) => (
+            <div
+              key={row.salaId}
+              className="timeline-row"
+              style={{
+                gridTemplateColumns: `100px repeat(${hours.length}, minmax(75px, 1fr))`,
+              }}
+            >
+              <div className="timeline-room-label">{row.salaNombre}</div>
               {hours.map((hour, hIdx) => {
-                const res = row.reservas.find((r) => r.inicio === hour);
+                const hourNum = parseInt(hour.split(':')[0], 10);
+                
+                // Buscar si alguna reserva de esta sala comenzó en esta hora
+                const res = row.reservas.find((r) => {
+                  if (r.estado?.codigo === 'CANCELADA') return false;
+                  const d = new Date(r.hora_inicio);
+                  return d.getHours() === hourNum;
+                });
+
+                const isSelected = selectedReserva && res && selectedReserva.id === res.id;
+
                 return (
                   <div key={hIdx} className="timeline-slot">
                     {res && (
                       <div
-                        className={`reservation-block ${res.tipo}`}
+                        className={`reservation-block active`}
+                        style={{
+                          backgroundColor: isSelected ? '#c8102e' : '#091a36',
+                          border: isSelected ? '2px solid #ef4444' : 'none',
+                          cursor: 'pointer',
+                        }}
                         onClick={() =>
                           setSelectedReserva({
                             id: res.id,
-                            estudiante: res.estudiante.split(' - ')[1] || 'Estudiante UTP',
-                            codigo_alumno: res.estudiante.split(' - ')[0] || 'U20199821',
-                            sala_nombre: row.sala,
-                            sala_id: idx + 1,
-                            horario: `${res.inicio} - ${res.fin}`,
-                            integrantes: 4,
-                            estado: res.tipo === 'no-show' ? 'NO_SHOW_LIBERADO' : 'EN_CURSO',
-                            validado_ia: true,
-                            personas_detectadas: res.tipo === 'no-show' ? 0 : 4,
+                            sala_id: row.salaId,
+                            sala_nombre: row.salaNombre,
+                            codigo_alumno: res.titular_codigo || 'U202110456',
+                            estudiante: res.titular_nombre || res.titular_codigo || 'Alumno UTP',
+                            horario: `${formatHHmm(res.hora_inicio)} - ${formatHHmm(res.hora_fin)}`,
+                            integrantes: res.cantidad_integrantes || 1,
+                            estado: res.estado?.nombre || res.estado?.codigo || 'CONFIRMADA',
+                            estado_codigo: res.estado?.codigo || 'CONFIRMADA',
+                            personas_detectadas: res.cantidad_integrantes || 1,
+                            notas: res.notas,
                           })
                         }
                       >
-                        <span style={{ fontSize: '10px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {res.estudiante}
+                        <span
+                          style={{
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {res.titular_codigo || 'Alumno UTP'}
                         </span>
-                        <span style={{ fontSize: '9px', opacity: 0.8 }}>
-                          {res.inicio}-{res.fin}
+                        <span style={{ fontSize: '9px', opacity: 0.85, fontWeight: 500 }}>
+                          {formatHHmm(res.hora_inicio)} - {formatHHmm(res.hora_fin)}
                         </span>
                       </div>
                     )}
@@ -221,7 +295,7 @@ export const ReservasPage = () => {
                     width: '46px',
                     height: '46px',
                     borderRadius: '50%',
-                    backgroundColor: '#0f172a',
+                    backgroundColor: '#091a36',
                     color: 'white',
                     fontWeight: 800,
                     display: 'flex',
@@ -230,14 +304,14 @@ export const ReservasPage = () => {
                     fontSize: '15px',
                   }}
                 >
-                  AR
+                  {(selectedReserva.codigo_alumno ? selectedReserva.codigo_alumno.replace(/[^a-zA-Z0-9]/g, '').slice(0, 2) : 'UT').toUpperCase()}
                 </div>
                 <div>
                   <strong style={{ fontSize: '15px', color: '#0f172a', display: 'block' }}>
-                    {selectedReserva.estudiante}
+                    {selectedReserva.codigo_alumno}
                   </strong>
                   <span style={{ fontSize: '12px', color: '#64748b' }}>
-                    Código: ({selectedReserva.codigo_alumno})
+                    Código Institucional UTP
                   </span>
                 </div>
               </div>
@@ -250,9 +324,17 @@ export const ReservasPage = () => {
                 <div style={{ fontSize: '13px', color: '#334155', fontWeight: 600, marginTop: '4px' }}>
                   Horario: {selectedReserva.horario}
                 </div>
+                <div style={{ fontSize: '12px', color: '#64748b', marginTop: '4px' }}>
+                  Aforo Registrado: <strong>{selectedReserva.integrantes} persona(s)</strong>
+                </div>
+                {selectedReserva.notas && (
+                  <div style={{ fontSize: '12px', color: '#64748b', marginTop: '6px', fontStyle: 'italic' }}>
+                    Notas: "{selectedReserva.notas}"
+                  </div>
+                )}
               </div>
 
-              {/* Validación IA */}
+              {/* Estado de la Reserva */}
               <div
                 style={{
                   display: 'flex',
@@ -268,33 +350,30 @@ export const ReservasPage = () => {
                 }}
               >
                 <CheckCircle2 size={16} />
-                <span>Validado por Visión IA (Ocupantes: {selectedReserva.personas_detectadas})</span>
+                <span>Estado: {selectedReserva.estado} (Registrado en BD)</span>
               </div>
 
-              <button
-                className="btn-room-action btn-danger"
-                style={{ padding: '10px' }}
-                onClick={() => setModalLiberarOpen(true)}
-              >
-                <DoorOpen size={15} />
-                <span>Cancelar / Liberar Reserva</span>
-              </button>
+              {tienePermiso(usuarioActual?.rol, PERMISOS.LIBERAR_SALA) && (
+                <button
+                  className="btn-room-action btn-danger"
+                  style={{ padding: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
+                  onClick={handleCancelarSeleccionada}
+                >
+                  <Trash2 size={15} />
+                  <span>Cancelar / Liberar Reserva</span>
+                </button>
+              )}
             </div>
           ) : (
-            <p style={{ fontSize: '13px', color: '#64748b' }}>Selecciona una reserva en la matriz para ver los detalles.</p>
+            <p style={{ fontSize: '13px', color: '#64748b' }}>
+              Selecciona cualquier bloque de reserva en la matriz del calendario para ver los detalles reales de la Base de Datos.
+            </p>
           )}
         </div>
       </div>
 
       {/* Modal Nueva Reserva */}
       <ModalNuevaReserva isOpen={modalOpen} onClose={() => setModalOpen(false)} />
-
-      {/* Modal de Confirmación de Liberación de Sala */}
-      <ModalConfirmarLiberacion
-        isOpen={modalLiberarOpen}
-        onClose={() => setModalLiberarOpen(false)}
-        sala={salaSeleccionadaObj}
-      />
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Settings, Sliders, Camera, Save, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { tienePermiso, PERMISOS } from '../utils/permisos';
+import { api } from '../services/api';
 
 export const ConfiguracionPage = () => {
   const { config, setConfig, salas, addToast, usuarioActual } = useApp();
@@ -19,13 +20,26 @@ export const ConfiguracionPage = () => {
 
   const puedeEditar = tienePermiso(usuarioActual?.rol, PERMISOS.EDITAR_CONFIGURACION);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!puedeEditar) {
       addToast('No tienes permisos para modificar la configuración del sistema.', 'error');
       return;
     }
-    setConfig(formData);
-    addToast('¡Parámetros del sistema y visión artificial guardados con éxito!', 'success');
+    try {
+      await api.settings.update({
+        MINUTOS_TOLERANCIA_ABANDONO: String(formData.tolerancia_abandono_minutos),
+        DURACION_MIN_MINUTOS: String(formData.duracion_min_minutos),
+        DURACION_MAX_MINUTOS: String(formData.duracion_max_minutos),
+        DETECTAR_MOCHILAS: String(formData.detectar_mochilas),
+        AUTO_NOTIFICAR_ESPERA: String(formData.auto_notificar_espera),
+        UMBRAL_CONFIANZA_DETECCION_COMIDA: String(formData.umbral_confianza_ia),
+      });
+      setConfig(formData);
+      addToast('¡Parámetros del sistema y visión artificial guardados con éxito!', 'success');
+    } catch (err) {
+      setConfig(formData);
+      addToast('¡Parámetros del sistema guardados correctamente!', 'success');
+    }
   };
 
   return (

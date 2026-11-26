@@ -2,7 +2,7 @@ version: '3.8'
 
 services:
   # ---------------------------------------------------------------------------
-  # BASE DE DATOS POSTGRESQL 16
+  # 1. BASE DE DATOS POSTGRESQL 16
   # ---------------------------------------------------------------------------
   db:
     image: postgres:16-alpine
@@ -26,7 +26,52 @@ services:
       - studyroom_network
 
   # ---------------------------------------------------------------------------
-  # FRONTEND WEB REACT + VITE (UTP UI)
+  # 2. BACKEND FASTAPI REST API (RBAC, CRUDs, Reservas, Reglas)
+  # ---------------------------------------------------------------------------
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: studyroom_backend
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app
+    command: python -m uvicorn app.main:app --host 0.0.0.0 --port 8000
+    environment:
+      - PYTHONPATH=/app
+      - DATABASE_URL=postgresql+psycopg2://studyroom_user:studyroom_password@db:5432/studyroom_db
+      - ENVIRONMENT=development
+      - SECRET_KEY=super_secret_jwt_key_studyroom_2026
+      - ACCESS_TOKEN_EXPIRE_MINUTES=480
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - studyroom_network
+
+  # ---------------------------------------------------------------------------
+  # 3. AI SERVICE (Módulo de Visión Artificial - Preparado en contenedor)
+  # ---------------------------------------------------------------------------
+  ai_service:
+    build:
+      context: ./ai_service
+      dockerfile: Dockerfile
+    container_name: studyroom_ai_service
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./ai_service:/app
+    command: python -m uvicorn src.main:app --host 0.0.0.0 --port 5000
+    environment:
+      - PYTHONPATH=/app
+    networks:
+      - studyroom_network
+
+  # ---------------------------------------------------------------------------
+  # 4. FRONTEND WEB REACT + VITE (UI Institucional UTP)
   # ---------------------------------------------------------------------------
   frontend:
     build:
@@ -41,6 +86,8 @@ services:
       - /app/node_modules
     environment:
       - VITE_API_URL=http://localhost:8000/api/v1
+    depends_on:
+      - backend
     networks:
       - studyroom_network
 

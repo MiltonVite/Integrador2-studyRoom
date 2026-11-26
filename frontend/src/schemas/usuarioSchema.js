@@ -13,9 +13,17 @@ export const loginSchema = z.object({
   recordarme: z.boolean().default(true),
 });
 
+// Esquema para Código Institucional de Personal (admite ADM001, OP001 o formato UTP con U)
+export const codigoPersonalSchema = z
+  .string({ required_error: 'El código institucional es obligatorio' })
+  .trim()
+  .min(3, 'El código debe tener al menos 3 caracteres')
+  .max(20, 'Máximo 20 caracteres')
+  .regex(/^[a-zA-Z0-9_-]+$/, 'Código inválido (solo letras, números y guiones)');
+
 // Esquema para Crear / Editar Usuario del Personal Administrativo / Operativo
 export const usuarioFormSchema = z.object({
-  codigo_institucional: codigoUTPSchema,
+  codigo_institucional: codigoPersonalSchema,
   nombre_completo: nombreCompletoSchema,
   correo: z
     .string({ required_error: 'El correo es obligatorio' })

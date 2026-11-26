@@ -5,15 +5,15 @@ import { z } from 'zod';
  * Alineado con las entidades de la base de datos y directivas institucionales
  */
 
-// 1. Regex institucional UTP (U seguido de 8 dígitos)
-export const regexCodigoUTP = /^[uU][0-9]{8}$/;
+// 1. Regex institucional UTP (U seguido de 8 a 10 dígitos)
+export const regexCodigoUTP = /^[uU][0-9]{8,10}$/;
 
 // 2. Esquema para Código UTP individual
 export const codigoUTPSchema = z
   .string({ required_error: 'El código institucional es obligatorio' })
   .trim()
   .min(1, 'El código institucional es obligatorio')
-  .regex(regexCodigoUTP, 'Formato inválido. Debe iniciar con "U" seguido de 8 dígitos (ej: U20211045)');
+  .regex(regexCodigoUTP, 'Formato inválido. Debe iniciar con "U" seguido de 8 a 10 dígitos (ej: U20211045 o U202110456)');
 
 // 3. Esquema para Nombre Completo
 export const nombreCompletoSchema = z
@@ -28,11 +28,8 @@ export const crearReservaSchema = (capacidadMaxima = 6) =>
     .object({
       salaId: z.coerce.number().min(1, 'Debes seleccionar una sala'),
       codigoEstudiante: codigoUTPSchema,
-      nombreEstudiante: nombreCompletoSchema,
-      correoEstudiante: z
-        .string()
-        .email('Correo inválido')
-        .regex(/^[a-zA-Z0-9._%+-]+@utp\.edu\.pe$/i, 'Debe ser un correo institucional (@utp.edu.pe)'),
+      nombreEstudiante: z.string().optional().default(''),
+      correoEstudiante: z.string().optional().default(''),
       fechaReserva: z
         .string({ required_error: 'La fecha es obligatoria' })
         .refine(
@@ -112,7 +109,7 @@ export const crearReservaSchema = (capacidadMaxima = 6) =>
 // 5. Esquema para Registro en Lista de Espera
 export const listaEsperaSchema = z.object({
   codigo: codigoUTPSchema,
-  nombre: nombreCompletoSchema,
+  nombre: z.string().optional().default(''),
   tipo_sala: z.string().min(1, 'Selecciona un tipo de sala'),
   integrantes: z.coerce.number().min(1).max(8, 'Capacidad entre 1 y 8 personas'),
   sala_deseada: z.string().default('Cualquiera'),

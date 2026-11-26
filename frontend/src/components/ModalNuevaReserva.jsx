@@ -5,6 +5,51 @@ import { X, Calendar, Clock, Users, User, FileText, UserPlus, Trash2, CheckCircl
 import { useApp } from '../context/AppContext';
 import { crearReservaSchema } from '../schemas/reservaSchema';
 
+const getNextQuarterHourString = () => {
+  const now = new Date();
+  let hour = now.getHours();
+  const minutes = now.getMinutes();
+  let roundedMinutes = '00';
+  if (minutes > 45) {
+    hour += 1;
+    roundedMinutes = '00';
+  } else if (minutes > 30) {
+    roundedMinutes = '45';
+  } else if (minutes > 15) {
+    roundedMinutes = '30';
+  } else if (minutes > 0) {
+    roundedMinutes = '15';
+  }
+  if (hour < 7) hour = 8;
+  if (hour > 21) hour = 21;
+  return `${hour.toString().padStart(2, '0')}:${roundedMinutes}`;
+};
+
+const HORAS_OPCIONES = [
+  { value: '07', label: '07:00 AM' },
+  { value: '08', label: '08:00 AM' },
+  { value: '09', label: '09:00 AM' },
+  { value: '10', label: '10:00 AM' },
+  { value: '11', label: '11:00 AM' },
+  { value: '12', label: '12:00 PM' },
+  { value: '13', label: '13:00 (1 PM)' },
+  { value: '14', label: '14:00 (2 PM)' },
+  { value: '15', label: '15:00 (3 PM)' },
+  { value: '16', label: '16:00 (4 PM)' },
+  { value: '17', label: '17:00 (5 PM)' },
+  { value: '18', label: '18:00 (6 PM)' },
+  { value: '19', label: '19:00 (7 PM)' },
+  { value: '20', label: '20:00 (8 PM)' },
+  { value: '21', label: '21:00 (9 PM)' },
+];
+
+const MINUTOS_OPCIONES = [
+  { value: '00', label: ':00 min' },
+  { value: '15', label: ':15 min' },
+  { value: '30', label: ':30 min' },
+  { value: '45', label: ':45 min' },
+];
+
 export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
   const { salas, reservarSala, addToast } = useApp();
 
@@ -30,15 +75,15 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
     mode: 'onChange',
     defaultValues: {
       salaId: initialSalaId,
-      codigoEstudiante: 'U20211045',
-      nombreEstudiante: 'Milton Vite Aldair',
-      correoEstudiante: 'u20211045@utp.edu.pe',
+      codigoEstudiante: '',
+      nombreEstudiante: '',
+      correoEstudiante: '',
       fechaReserva: new Date().toISOString().split('T')[0],
-      horaInicio: '10:00',
+      horaInicio: getNextQuarterHourString(),
       duracionMinutos: 60,
       origenReserva: 'MANUAL',
-      notas: 'Estudio grupal - Proyecto de Integrador 2',
-      integrantesExtra: [{ codigo: 'U20211046' }, { codigo: 'U20211047' }],
+      notas: '',
+      integrantesExtra: [],
     },
   });
 
@@ -50,17 +95,42 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
   const watchedSalaId = watch('salaId');
   const watchedCodigo = watch('codigoEstudiante');
   const watchedIntegrantes = watch('integrantesExtra') || [];
+  const watchedHoraInicio = watch('horaInicio') || '10:00';
+
+  const parts = watchedHoraInicio.split(':');
+  const horaSeleccionada = parts[0] || '10';
+  const minutoSeleccionado = parts[1] || '00';
+
+  const handleCambioHora = (nuevaHora) => {
+    setValue('horaInicio', `${nuevaHora}:${minutoSeleccionado}`, { shouldValidate: true });
+  };
+
+  const handleCambioMinuto = (nuevoMinuto) => {
+    setValue('horaInicio', `${horaSeleccionada}:${nuevoMinuto}`, { shouldValidate: true });
+  };
 
   const salaSeleccionada = useMemo(() => {
     return salas.find((s) => s.id === Number(watchedSalaId)) || salas[0];
   }, [salas, watchedSalaId]);
 
-  // Actualizar salaId si cambia el preselectedRoomId
+  // Limpiar y resetear el formulario únicamente cuando el modal pasa de cerrado a abierto
   useEffect(() => {
-    if (preselectedRoomId) {
-      setValue('salaId', preselectedRoomId, { shouldValidate: true });
+    if (isOpen) {
+      const initialId = preselectedRoomId || salas.find((s) => s.estado === 'LIBRE')?.id || (salas[0]?.id || 1);
+      reset({
+        salaId: initialId,
+        codigoEstudiante: '',
+        nombreEstudiante: '',
+        correoEstudiante: '',
+        fechaReserva: new Date().toISOString().split('T')[0],
+        horaInicio: getNextQuarterHourString(),
+        duracionMinutos: 60,
+        origenReserva: 'MANUAL',
+        notas: '',
+        integrantesExtra: [],
+      });
     }
-  }, [preselectedRoomId, setValue]);
+  }, [isOpen]);
 
   // Sincronizar correo institucional al escribir el código
   const handleCodigoChange = (e) => {
@@ -68,6 +138,8 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
     setValue('codigoEstudiante', val, { shouldValidate: true });
     if (val) {
       setValue('correoEstudiante', `${val.toLowerCase().trim()}@utp.edu.pe`, { shouldValidate: true });
+    } else {
+      setValue('correoEstudiante', '', { shouldValidate: true });
     }
   };
 
@@ -80,26 +152,29 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
     }
   };
 
-  const onSubmit = (data) => {
-    const acompanantesLimpio = (data.integrantesExtra || [])
-      .map((i) => i.codigo?.toUpperCase().trim())
-      .filter(Boolean);
+  const onSubmit = async (data) => {
+    try {
+      const acompanantesLimpio = (data.integrantesExtra || [])
+        .map((i) => i.codigo?.toUpperCase().trim())
+        .filter(Boolean);
 
-    reservarSala(Number(data.salaId), {
-      codigo_estudiante: data.codigoEstudiante.toUpperCase().trim(),
-      nombre_estudiante: data.nombreEstudiante.trim(),
-      correo: data.correoEstudiante.toLowerCase().trim(),
-      integrantes: 1 + acompanantesLimpio.length,
-      duracion: Number(data.duracionMinutos),
-      hora_inicio: data.horaInicio,
-      fecha: data.fechaReserva,
-      origen: data.origenReserva,
-      notas: data.notas || '',
-      integrantes_secundarios: acompanantesLimpio,
-    });
+      await reservarSala(Number(data.salaId), {
+        codigo_estudiante: data.codigoEstudiante.toUpperCase().trim(),
+        nombre_estudiante: data.codigoEstudiante.toUpperCase().trim(),
+        correo: `${data.codigoEstudiante.toLowerCase().trim()}@utp.edu.pe`,
+        integrantes: 1 + acompanantesLimpio.length,
+        duracion: Number(data.duracionMinutos),
+        hora_inicio: data.horaInicio,
+        fecha: data.fechaReserva,
+        origen: data.origenReserva,
+        notas: data.notas || '',
+        integrantes_secundarios: acompanantesLimpio,
+      });
 
-    addToast('¡Reserva registrada con éxito en el sistema!', 'success');
-    onClose();
+      onClose();
+    } catch (_) {
+      // Notificado en toast
+    }
   };
 
   if (!isOpen) return null;
@@ -148,49 +223,30 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
               )}
             </div>
 
-            {/* 2. DATOS DEL TITULAR (FK: usuario_id -> codigo_institucional, nombre, correo) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div className="form-group">
-                <label className="form-label">
-                  Código Alumno (UTP) <span style={{ color: '#c8102e' }}>*</span>
-                </label>
-                <input
-                  type="text"
-                  className={`form-input ${errors.codigoEstudiante ? 'input-error' : ''}`}
-                  placeholder="Ej: U20211045"
-                  maxLength={9}
-                  value={watchedCodigo}
-                  onChange={handleCodigoChange}
-                />
-                {errors.codigoEstudiante ? (
-                  <span className="form-error-text">
-                    <AlertCircle size={13} /> {errors.codigoEstudiante.message}
-                  </span>
-                ) : (
-                  <span className="form-helper-text">Formato: U + 8 dígitos numéricos</span>
-                )}
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">
-                  Nombre Completo del Titular <span style={{ color: '#c8102e' }}>*</span>
-                </label>
-                <input
-                  type="text"
-                  className={`form-input ${errors.nombreEstudiante ? 'input-error' : ''}`}
-                  placeholder="Ej: Milton Vite Aldair"
-                  {...register('nombreEstudiante')}
-                />
-                {errors.nombreEstudiante && (
-                  <span className="form-error-text">
-                    <AlertCircle size={13} /> {errors.nombreEstudiante.message}
-                  </span>
-                )}
-              </div>
+            {/* 2. DATOS DEL TITULAR (Solo Código de Alumno UTP) */}
+            <div className="form-group">
+              <label className="form-label">
+                Código Alumno (UTP) <span style={{ color: '#c8102e' }}>*</span>
+              </label>
+              <input
+                type="text"
+                className={`form-input ${errors.codigoEstudiante ? 'input-error' : ''}`}
+                placeholder="Ej: U202110456"
+                maxLength={12}
+                value={watchedCodigo || ''}
+                onChange={handleCodigoChange}
+              />
+              {errors.codigoEstudiante ? (
+                <span className="form-error-text">
+                  <AlertCircle size={13} /> {errors.codigoEstudiante.message}
+                </span>
+              ) : (
+                <span className="form-helper-text">Formato: U + dígitos numéricos (ej: U202110456)</span>
+              )}
             </div>
 
             {/* 3. PARÁMETROS HORARIOS (hora_inicio, hora_fin / duracion_minutos) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '12px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.1fr 1.6fr 1fr', gap: '12px' }}>
               <div className="form-group">
                 <label className="form-label">Fecha de Reserva <span style={{ color: '#c8102e' }}>*</span></label>
                 <input
@@ -208,17 +264,38 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
 
               <div className="form-group">
                 <label className="form-label">Hora Inicio <span style={{ color: '#c8102e' }}>*</span></label>
-                <input
-                  type="time"
-                  className={`form-input ${errors.horaInicio ? 'input-error' : ''}`}
-                  {...register('horaInicio')}
-                />
+                <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: '6px' }}>
+                  <select
+                    className={`form-select ${errors.horaInicio ? 'input-error' : ''}`}
+                    value={horaSeleccionada}
+                    onChange={(e) => handleCambioHora(e.target.value)}
+                    title="Hora (de hora en hora)"
+                  >
+                    {HORAS_OPCIONES.map((h) => (
+                      <option key={h.value} value={h.value}>
+                        {h.label}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className={`form-select ${errors.horaInicio ? 'input-error' : ''}`}
+                    value={minutoSeleccionado}
+                    onChange={(e) => handleCambioMinuto(e.target.value)}
+                    title="Minutos (intervalos de 15 minutos)"
+                  >
+                    {MINUTOS_OPCIONES.map((m) => (
+                      <option key={m.value} value={m.value}>
+                        {m.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
                 {errors.horaInicio ? (
                   <span className="form-error-text">
                     <AlertCircle size={13} /> {errors.horaInicio.message}
                   </span>
                 ) : (
-                  <span className="form-helper-text">07:00 AM - 10:00 PM</span>
+                  <span className="form-helper-text">07:00 AM - 10:00 PM • Rango 15m</span>
                 )}
               </div>
 
@@ -277,7 +354,7 @@ export const ModalNuevaReserva = ({ isOpen, onClose, preselectedRoomId }) => {
                           type="text"
                           className={`form-input ${errorCampo ? 'input-error' : ''}`}
                           placeholder={`Código de Integrante #${index + 2} (ej: U20211046)`}
-                          maxLength={9}
+                          maxLength={12}
                           style={{ flex: 1, height: '36px', fontSize: '12.5px' }}
                           {...register(`integrantesExtra.${index}.codigo`)}
                         />

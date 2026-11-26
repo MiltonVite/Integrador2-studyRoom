@@ -30,25 +30,33 @@ export const LoginPage = ({ onLoginSuccess }) => {
     resolver: zodResolver(loginSchema),
     mode: 'onSubmit',
     defaultValues: {
-      identificador: 'U20211045',
-      contrasena: 'password123',
+      identificador: '',
+      contrasena: '',
       recordarme: true,
     },
   });
 
-  const onSubmit = (data) => {
-    login(data);
-    if (onLoginSuccess) {
-      onLoginSuccess();
+  const onSubmit = async (data) => {
+    try {
+      await login(data);
+      if (onLoginSuccess) {
+        onLoginSuccess();
+      }
+    } catch (_) {
+      // Error manejado en login con toast de rechazo
     }
   };
 
-  const handleQuickLogin = (codigo, rol) => {
+  const handleQuickLogin = async (codigo, rol) => {
     setValue('identificador', codigo);
-    setValue('contrasena', 'password123');
-    login({ identificador: codigo, contrasena: 'password123' });
-    if (onLoginSuccess) {
-      onLoginSuccess();
+    setValue('contrasena', 'admin123');
+    try {
+      await login({ identificador: codigo, contrasena: 'admin123' });
+      if (onLoginSuccess) {
+        onLoginSuccess();
+      }
+    } catch (_) {
+      // Error manejado en login
     }
   };
 
@@ -207,35 +215,20 @@ export const LoginPage = ({ onLoginSuccess }) => {
             </button>
           </form>
 
-          {/* Separador de Accesos Rápidos */}
+          {/* Separador de Acceso Directo */}
           <div className="login-divider">
-            <span>o ingresa como perfil de prueba</span>
+            <span>o ingresa con el superusuario del sistema</span>
           </div>
 
-          <div className="quick-access-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
+          <div className="quick-access-grid" style={{ gridTemplateColumns: '1fr' }}>
             <button
               type="button"
               className="quick-access-btn"
-              onClick={() => handleQuickLogin('U20211045', 'ADMINISTRADOR')}
+              style={{ padding: '12px', border: '1.5px solid #c8102e', backgroundColor: '#fef2f2' }}
+              onClick={() => handleQuickLogin('ADM001', 'ADMINISTRADOR')}
             >
-              <strong>Milton Vite</strong>
-              <span>Administrador</span>
-            </button>
-            <button
-              type="button"
-              className="quick-access-btn"
-              onClick={() => handleQuickLogin('U20184421', 'OPERADOR')}
-            >
-              <strong>Carlos Mendoza</strong>
-              <span>Operador TI</span>
-            </button>
-            <button
-              type="button"
-              className="quick-access-btn"
-              onClick={() => handleQuickLogin('U20179921', 'SUPERVISOR')}
-            >
-              <strong>Patricia Flores</strong>
-              <span>Supervisora</span>
+              <strong style={{ color: '#991b1b', fontSize: '13.5px' }}>Super Administrador Inicial (ADM001)</strong>
+              <span style={{ color: '#c8102e', fontSize: '11.5px' }}>Acceso total para configurar el sistema y crear más personal</span>
             </button>
           </div>
 

@@ -21,39 +21,40 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
     resolver: zodResolver(usuarioFormSchema),
     mode: 'onChange',
     defaultValues: {
-      codigo_institucional: 'U20241001',
+      codigo_institucional: '',
       nombre_completo: '',
-      correo: 'u20241001@utp.edu.pe',
+      correo: '',
       rol: 'OPERADOR',
-      departamento: 'Soporte y Monitoreo de Salas',
-      telefono: '999888777',
+      departamento: '',
+      telefono: '',
       estado: 'ACTIVO',
     },
   });
 
   useEffect(() => {
+    if (!isOpen) return;
     if (usuarioAEditar) {
       reset({
         codigo_institucional: usuarioAEditar.codigo_institucional,
         nombre_completo: usuarioAEditar.nombre_completo,
         correo: usuarioAEditar.correo,
         rol: usuarioAEditar.rol,
-        departamento: usuarioAEditar.departamento,
+        departamento: usuarioAEditar.departamento || '',
         telefono: usuarioAEditar.telefono || '',
-        estado: usuarioAEditar.estado,
+        estado: usuarioAEditar.estado || 'ACTIVO',
       });
     } else {
       reset({
-        codigo_institucional: 'U20241001',
+        codigo_institucional: '',
         nombre_completo: '',
-        correo: 'u20241001@utp.edu.pe',
+        correo: '',
         rol: 'OPERADOR',
-        departamento: 'Soporte y Monitoreo de Salas',
-        telefono: '999888777',
+        departamento: '',
+        telefono: '',
         estado: 'ACTIVO',
       });
     }
-  }, [usuarioAEditar, reset]);
+  }, [isOpen]);
 
   const watchedCodigo = watch('codigo_institucional');
 
@@ -62,6 +63,8 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
     setValue('codigo_institucional', val, { shouldValidate: true });
     if (val) {
       setValue('correo', `${val.toLowerCase().trim()}@utp.edu.pe`, { shouldValidate: true });
+    } else {
+      setValue('correo', '', { shouldValidate: true });
     }
   };
 
@@ -105,9 +108,9 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
                 <input
                   type="text"
                   className={`form-input ${errors.codigo_institucional ? 'input-error' : ''}`}
-                  placeholder="Ej: U20211045"
-                  maxLength={9}
-                  value={watchedCodigo}
+                  placeholder="Ej: ADM002 o U202110456"
+                  maxLength={20}
+                  value={watchedCodigo || ''}
                   onChange={handleCodigoChange}
                 />
                 {errors.codigo_institucional ? (
@@ -115,7 +118,7 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
                     <AlertCircle size={13} /> {errors.codigo_institucional.message}
                   </span>
                 ) : (
-                  <span className="form-helper-text">Formato: U + 8 dígitos</span>
+                  <span className="form-helper-text">Código institucional (ej: ADM002 o U202110456)</span>
                 )}
               </div>
 
@@ -140,7 +143,7 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
               <input
                 type="text"
                 className={`form-input ${errors.nombre_completo ? 'input-error' : ''}`}
-                placeholder="Ej: Milton Vite Aldair"
+                placeholder="Ej: Juan Pérez Gómez"
                 {...register('nombre_completo')}
               />
               {errors.nombre_completo && (

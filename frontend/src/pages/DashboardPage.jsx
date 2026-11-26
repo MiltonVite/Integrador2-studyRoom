@@ -14,24 +14,28 @@ import {
   CheckCircle2,
   Sparkles,
   ShieldAlert,
+  UserPlus,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ModalNuevaReserva } from '../components/ModalNuevaReserva';
 import { ModalConfirmarLiberacion } from '../components/ModalConfirmarLiberacion';
+import { ModalAgregarEstudiante } from '../components/ModalAgregarEstudiante';
 
 export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
-  const { salas, alertas, listaEspera } = useApp();
+  const { salas, alertas, listaEspera, usuarioActual } = useApp();
   const [modalReservaOpen, setModalReservaOpen] = useState(false);
   const [modalLiberarOpen, setModalLiberarOpen] = useState(false);
+  const [modalAgregarEstudianteOpen, setModalAgregarEstudianteOpen] = useState(false);
   const [selectedRoomId, setSelectedRoomId] = useState(null);
   const [salaParaLiberar, setSalaParaLiberar] = useState(null);
+  const [salaParaAgregar, setSalaParaAgregar] = useState(null);
 
   // Cálculos en tiempo real
   const totalSalas = salas.length;
   const libres = salas.filter((s) => s.estado === 'LIBRE').length;
   const ocupadas = salas.filter((s) => s.estado === 'OCUPADA' || s.estado === 'PROTOCOLO_LIBERACION').length;
   const totalAlertas = alertas.filter((a) => a.estado === 'PENDIENTE').length;
-  const tasaOcupacion = Math.round((ocupadas / totalSalas) * 100);
+  const tasaOcupacion = totalSalas > 0 ? Math.round((ocupadas / totalSalas) * 100) : 0;
 
   const handleOpenReserva = (roomId) => {
     setSelectedRoomId(roomId);
@@ -55,8 +59,8 @@ export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
       <div className="hero-welcome-card">
         <div className="hero-text-wrap">
           <div className="hero-title-row">
-            <h1>¡Hola, Milton Aldair!</h1>
-            <span className="role-badge-pill">Administrador</span>
+            <h1>¡Hola, {usuarioActual?.nombre_completo || 'Usuario'}!</h1>
+            <span className="role-badge-pill">{usuarioActual?.rol || 'Administrador'}</span>
           </div>
           <p>Resumen general y métricas del sistema inteligente de salas de estudio con IA.</p>
         </div>
@@ -64,7 +68,7 @@ export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
         <div className="hero-actions-row">
           <div className="date-pill">
             <CalendarIcon size={16} color="#64748b" />
-            <span>5 de octubre de 2026</span>
+            <span>{new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
           </div>
           <button className="btn-utp-primary" onClick={() => handleOpenReserva(null)}>
             <Plus size={16} />
@@ -137,16 +141,23 @@ export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
         {/* Grilla de Salas Físicas */}
         <div className="rooms-grid">
           {salas.map((sala) => {
-            const isLibre = sala.estado === 'LIBRE';
+            const isLibre = sala.estado === 'LIBRE' && !sala.reserva_actual;
             const isProtocolo = sala.estado === 'PROTOCOLO_LIBERACION';
-            const isOcupada = sala.estado === 'OCUPADA';
+            const hasReserva = !!sala.reserva_actual || sala.estado === 'OCUPADA' || sala.estado === 'RESERVADA';
+            const aforoActual = sala.reserva_actual?.integrantes || sala.ocupantes_actuales || (hasReserva ? 1 : 0);
+            const aforoMax = sala.capacidad || 6;
+            const espaciosLibres = Math.max(0, aforoMax - aforoActual);
 
             return (
               <div key={sala.id} className="room-card">
                 <div className="room-card-header">
                   <span className="room-index-tag">SALA {sala.numero}</span>
                   {isLibre && <span className="status-pill free">• LIBRE</span>}
-                  {isOcupada && <span className="status-pill occupied">• OCUPADA</span>}
+                  {hasReserva && !isProtocolo && (
+                    <span className="status-pill occupied">
+                      • {sala.estado === 'RESERVADA' ? 'RESERVADA' : 'OCUPADA'}
+                    </span>
+                  )}
                   {isProtocolo && <span className="status-pill protocol">• LIBERANDO IA</span>}
                 </div>
 
@@ -164,27 +175,92 @@ export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
 
                 <div className="capacity-info">
                   <Users size={14} />
-                  <span>Capacidad: {sala.capacidad} prs.</span>
+                  <span>Capacidad máxima: {sala.capacidad} personas</span>
                 </div>
 
-                {/* Ocupada Normal */}
-                {isOcupada && (
-                  <div className="occupancy-time-box">
-                    <div className="time-row">
-                      <span style={{ color: '#64748b' }}>Tiempo restante:</span>
-                      <strong style={{ color: '#0f172a' }}>{sala.tiempo_restante_min} min</strong>
+                {/* Detalles de la Reserva y Estudiantes Ocupantes */}
+                {hasReserva && (
+                  <div className="occupancy-time-box" style={{ marginTop: '10px' }}>
+                    {/* Titular */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                      <span style={{ fontSize: '11px', color: '#64748b' }}>Titular:</span>
+                      <strong style={{ fontSize: '12px', color: '#091a36' }}>
+                        {sala.reserva_actual?.codigo_alumno || 'U22233718'}
+                      </strong>
                     </div>
-                    <div className="progress-bar-bg">
+
+                    {/* Horario */}
+                    {sala.reserva_actual?.hora_inicio && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                        <span style={{ fontSize: '11px', color: '#64748b' }}>Horario:</span>
+                        <span style={{ fontSize: '11.5px', fontWeight: 600, color: '#334155' }}>
+                          {sala.reserva_actual.hora_inicio} - {sala.reserva_actual.hora_fin}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Tiempo restante */}
+                    {sala.tiempo_restante_min > 0 && (
+                      <div className="time-row" style={{ marginBottom: '4px' }}>
+                        <span style={{ color: '#64748b', fontSize: '11px' }}>Tiempo restante:</span>
+                        <strong style={{ color: '#0f172a', fontSize: '11px' }}>{sala.tiempo_restante_min} min</strong>
+                      </div>
+                    )}
+
+                    {/* Aforo / Ocupación Visual */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', marginBottom: '4px' }}>
+                      <span style={{ color: '#64748b' }}>Aforo reservado:</span>
+                      <strong style={{ color: aforoActual >= aforoMax ? '#c8102e' : '#059669' }}>
+                        {aforoActual} / {aforoMax} personas
+                      </strong>
+                    </div>
+                    <div className="progress-bar-bg" style={{ height: '6px', marginBottom: '8px' }}>
                       <div
                         className="progress-bar-fill"
                         style={{
-                          width: `${Math.min(100, ((120 - sala.tiempo_restante_min) / 120) * 100)}%`,
+                          width: `${Math.min(100, (aforoActual / aforoMax) * 100)}%`,
+                          backgroundColor: aforoActual >= aforoMax ? '#c8102e' : '#059669',
                         }}
                       ></div>
                     </div>
-                    <div style={{ fontSize: '10px', color: '#94a3b8', display: 'flex', justifyContent: 'space-between' }}>
-                      <span>Ocupantes: {sala.ocupantes_actuales}/{sala.capacidad}</span>
-                      <span>Máx: 2h</span>
+
+                    {/* Lista de Códigos de Estudiantes en la Sala */}
+                    <div>
+                      <div style={{ fontSize: '10px', color: '#64748b', fontWeight: 700, marginBottom: '4px' }}>
+                        ALUMNOS EN LA SALA ({aforoActual}):
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {sala.reserva_actual?.codigo_alumno && (
+                          <span
+                            style={{
+                              backgroundColor: '#091a36',
+                              color: 'white',
+                              fontSize: '10px',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {sala.reserva_actual.codigo_alumno} (Titular)
+                          </span>
+                        )}
+                        {(sala.reserva_actual?.acompanantes || []).map((acomp, idx) => (
+                          <span
+                            key={idx}
+                            style={{
+                              backgroundColor: '#f1f5f9',
+                              color: '#1e293b',
+                              fontSize: '10px',
+                              padding: '2px 6px',
+                              borderRadius: '4px',
+                              fontWeight: 600,
+                              border: '1px solid #cbd5e1',
+                            }}
+                          >
+                            {acomp}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -204,15 +280,43 @@ export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
                   </div>
                 )}
 
-                {/* Botón de Acción con Modal de Confirmación */}
-                {isLibre ? (
+                {/* Botones de Acción */}
+                {hasReserva ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '10px' }}>
+                    {espaciosLibres > 0 && (
+                      <button
+                        className="btn-utp-secondary"
+                        style={{
+                          padding: '7px 10px',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '6px',
+                          border: '1px dashed #c8102e',
+                          color: '#c8102e',
+                          backgroundColor: '#fff5f5',
+                          borderRadius: '8px',
+                          cursor: 'pointer',
+                        }}
+                        onClick={() => {
+                          setSalaParaAgregar(sala);
+                          setModalAgregarEstudianteOpen(true);
+                        }}
+                      >
+                        <UserPlus size={14} />
+                        <span>+ Añadir Estudiante ({espaciosLibres} libre{espaciosLibres > 1 ? 's' : ''})</span>
+                      </button>
+                    )}
+                    <button className="btn-room-action btn-danger" onClick={() => handleSolicitarLiberacion(sala)}>
+                      <span>Liberar Sala Inmediatamente</span>
+                    </button>
+                  </div>
+                ) : (
                   <button className="btn-room-action" onClick={() => handleOpenReserva(sala.id)}>
                     <span className="utp-tag">UTP</span>
                     <span>Reservar ahora (1h - 2h)</span>
-                  </button>
-                ) : (
-                  <button className="btn-room-action btn-danger" onClick={() => handleSolicitarLiberacion(sala)}>
-                    <span>Liberar Sala Inmediatamente</span>
                   </button>
                 )}
               </div>
@@ -297,6 +401,16 @@ export const DashboardPage = ({ onNavigateToAlerts, onNavigateToEspera }) => {
         isOpen={modalLiberarOpen}
         onClose={() => setModalLiberarOpen(false)}
         sala={salaParaLiberar}
+      />
+
+      {/* Modal para Añadir Estudiante Adicional a la Sala */}
+      <ModalAgregarEstudiante
+        isOpen={modalAgregarEstudianteOpen}
+        onClose={() => {
+          setModalAgregarEstudianteOpen(false);
+          setSalaParaAgregar(null);
+        }}
+        sala={salaParaAgregar}
       />
     </div>
   );

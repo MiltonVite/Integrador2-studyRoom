@@ -1,87 +1,44 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { api } from '../services/api';
 
 const AppContext = createContext();
 
 export const AppProvider = ({ children }) => {
-  // 0. Estado de Autenticación y Usuario Actual (Inicia en false para mostrar el Login al arrancar)
+  // 0. Estado de Autenticación y Usuario Actual
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [usuarioActual, setUsuarioActual] = useState({
     id: 1,
-    codigo_institucional: 'U20211045',
-    nombre_completo: 'Milton Vite Aldair',
-    correo: 'u20211045@utp.edu.pe',
+    codigo_institucional: 'ADM001',
+    nombre_completo: 'Administrador General',
+    correo: 'admin@universidad.edu.pe',
     rol: 'ADMINISTRADOR',
-    campus: 'Campus Piura',
-    avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
+    departamento: 'Dirección de TI',
+    telefono: '+51987654321',
   });
+  const [permisosUsuario, setPermisosUsuario] = useState([]);
 
-  // 0.1 Directorio de Personal y Usuarios del Sistema (Tabla `usuarios` + `roles`)
+  // 1. Directorio de Personal / Usuarios (Inicia únicamente con el Superusuario)
   const [usuarios, setUsuarios] = useState([
     {
       id: 1,
-      codigo_institucional: 'U20211045',
-      nombre_completo: 'Milton Vite Aldair',
-      correo: 'u20211045@utp.edu.pe',
+      codigo_institucional: 'ADM001',
+      nombre_completo: 'Administrador General',
+      correo: 'admin@universidad.edu.pe',
       rol: 'ADMINISTRADOR',
-      departamento: 'Dirección de TI & Sistemas Campus Piura',
-      telefono: '987654321',
+      departamento: 'Dirección de TI',
+      telefono: '+51987654321',
       estado: 'ACTIVO',
-      fecha_creacion: '2026-01-15',
-    },
-    {
-      id: 2,
-      codigo_institucional: 'U20184421',
-      nombre_completo: 'Carlos Mendoza Ramos',
-      correo: 'u20184421@utp.edu.pe',
-      rol: 'OPERADOR',
-      departamento: 'Soporte Técnico y Monitoreo de Cámaras',
-      telefono: '934567890',
-      estado: 'ACTIVO',
-      fecha_creacion: '2026-02-01',
-    },
-    {
-      id: 3,
-      codigo_institucional: 'U20179921',
-      nombre_completo: 'Patricia Flores Huamán',
-      correo: 'u20179921@utp.edu.pe',
-      rol: 'SUPERVISOR',
-      departamento: 'Coordinación de Biblioteca & Espacios de Estudio',
-      telefono: '912345678',
-      estado: 'ACTIVO',
-      fecha_creacion: '2026-02-15',
-    },
-    {
-      id: 4,
-      codigo_institucional: 'U20195512',
-      nombre_completo: 'Luis Barrientos Vega',
-      correo: 'u20195512@utp.edu.pe',
-      rol: 'OPERADOR',
-      departamento: 'Operaciones y Logística Campus',
-      telefono: '923456789',
-      estado: 'ACTIVO',
-      fecha_creacion: '2026-03-01',
-    },
-    {
-      id: 5,
-      codigo_institucional: 'U20203344',
-      nombre_completo: 'Carmen Rivera Peña',
-      correo: 'u20203344@utp.edu.pe',
-      rol: 'RECEPCION_BIBLIOTECA',
-      departamento: 'Módulo de Atención y Préstamo de Ambientes',
-      telefono: '945678901',
-      estado: 'ACTIVO',
-      fecha_creacion: '2026-03-10',
     },
   ]);
 
-  // 1. Estado de Salas de Estudio (Salas 101 a 106 del wireframe UTP)
+  // 2. Estado de Salas de Estudio (Salas 101 a 106 - Limpias y Disponibles)
   const [salas, setSalas] = useState([
     {
       id: 1,
       numero: 1,
-      codigo: 'SALA-101',
+      codigo: 'SALA-A101',
       nombre: 'Sala 101',
-      estado: 'LIBRE', // 'LIBRE', 'OCUPADA', 'PROTOCOLO_LIBERACION'
+      estado: 'LIBRE',
       capacidad: 6,
       ocupantes_actuales: 0,
       equipamiento: { pc: true, pizarra: true, sillas: 6 },
@@ -94,7 +51,7 @@ export const AppProvider = ({ children }) => {
     {
       id: 2,
       numero: 2,
-      codigo: 'SALA-102',
+      codigo: 'SALA-A102',
       nombre: 'Sala 102',
       estado: 'LIBRE',
       capacidad: 6,
@@ -109,76 +66,52 @@ export const AppProvider = ({ children }) => {
     {
       id: 3,
       numero: 3,
-      codigo: 'SALA-103',
+      codigo: 'SALA-A103',
       nombre: 'Sala 103',
-      estado: 'OCUPADA',
+      estado: 'LIBRE',
       capacidad: 6,
-      ocupantes_actuales: 4,
+      ocupantes_actuales: 0,
       equipamiento: { pc: true, pizarra: true, sillas: 6 },
-      tiempo_restante_min: 22,
+      tiempo_restante_min: 0,
       max_tiempo_horas: 2,
       protocolo_segundos: 0,
       rtsp_status: 'OK/Conectado',
-      reserva_actual: {
-        id: 'RES-001',
-        estudiante: 'Andrea Ruiz',
-        codigo_alumno: 'U20199821',
-        integrantes: 4,
-        hora_inicio: '09:00',
-        hora_fin: '11:00',
-        validado_ia: true,
-      },
+      reserva_actual: null,
     },
     {
       id: 4,
       numero: 4,
-      codigo: 'SALA-104',
+      codigo: 'SALA-A104',
       nombre: 'Sala 104',
-      estado: 'OCUPADA',
+      estado: 'LIBRE',
       capacidad: 6,
-      ocupantes_actuales: 3,
+      ocupantes_actuales: 0,
       equipamiento: { pc: true, pizarra: true, sillas: 6 },
-      tiempo_restante_min: 42,
+      tiempo_restante_min: 0,
       max_tiempo_horas: 2,
       protocolo_segundos: 0,
       rtsp_status: 'OK/Conectado',
-      reserva_actual: {
-        id: 'RES-002',
-        estudiante: 'Jorge Allaga',
-        codigo_alumno: 'U18274563',
-        integrantes: 3,
-        hora_inicio: '12:00',
-        hora_fin: '14:00',
-        validado_ia: true,
-      },
+      reserva_actual: null,
     },
     {
       id: 5,
       numero: 5,
-      codigo: 'SALA-105',
+      codigo: 'SALA-A105',
       nombre: 'Sala 105',
-      estado: 'PROTOCOLO_LIBERACION', // Mostrado en el wireframe con Protocolo Sala Libre
+      estado: 'LIBRE',
       capacidad: 6,
-      ocupantes_actuales: 0, // Alumnos salieron antes
+      ocupantes_actuales: 0,
       equipamiento: { pc: true, pizarra: true, sillas: 6 },
-      tiempo_restante_min: 65,
+      tiempo_restante_min: 0,
       max_tiempo_horas: 2,
-      protocolo_segundos: 160, // 02:40 min restantes para liberación automática
+      protocolo_segundos: 0,
       rtsp_status: 'OK/Conectado',
-      reserva_actual: {
-        id: 'RES-003',
-        estudiante: 'Marcos Vilchez',
-        codigo_alumno: 'U19876543',
-        integrantes: 4,
-        hora_inicio: '08:00',
-        hora_fin: '10:00',
-        validado_ia: true,
-      },
+      reserva_actual: null,
     },
     {
       id: 6,
       numero: 6,
-      codigo: 'SALA-106',
+      codigo: 'SALA-A106',
       nombre: 'Sala 106',
       estado: 'LIBRE',
       capacidad: 6,
@@ -192,97 +125,26 @@ export const AppProvider = ({ children }) => {
     },
   ]);
 
-  // 2. Alertas de Visión Artificial
-  const [alertas, setAlertas] = useState([
-    {
-      id: 1,
-      sala_codigo: 'SALA-105',
-      sala_nombre: 'Sala 105',
-      tipo: 'PROTOCOLO_SALA_LIBRE',
-      titulo: 'Detección de Sala Desocupada en Sala 105',
-      descripcion: 'Protocolo Sala Libre: Alumnos salieron antes - Liberación automática en curso (0 personas detectadas por cámara IA).',
-      severidad: 'CRITICA', // 'BAJA', 'MEDIA', 'ALTA', 'CRITICA'
-      hora: '10:30 AM',
-      personas_detectadas: 0,
-      evidencia_url: 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
-      estado: 'PENDIENTE',
-      tags_ia: ['PC Monitor Detectado', 'Teclado Detectado', 'Mouse Detectado', '0 Personas'],
-    },
-    {
-      id: 2,
-      sala_codigo: 'SALA-103',
-      sala_nombre: 'Sala 103',
-      tipo: 'ALIMENTO_PROHIBIDO',
-      titulo: 'Alimento Prohibido Detectado en Sala 103',
-      descripcion: 'Visión artificial detectó bebidas y snacks sobre el módulo de estudio grupal.',
-      severidad: 'IMPORTANTE',
-      hora: '10:25 AM',
-      personas_detectadas: 4,
-      evidencia_url: 'https://images.unsplash.com/photo-1517502884422-41eaead166d4?auto=format&fit=crop&w=800&q=80',
-      estado: 'PENDIENTE',
-      tags_ia: ['Alimento Detectado (Confianza 94%)', 'Bebida Detectada'],
-    },
-    {
-      id: 3,
-      sala_codigo: 'SALA-101',
-      sala_nombre: 'Sala 101',
-      tipo: 'INTENTO_RESERVA_EXCESO',
-      titulo: 'Intento Reserva >2h en Sala 101',
-      descripcion: 'Solicitud rechazada por superar el tiempo máximo permitido según normativa de campus.',
-      severidad: 'IMPORTANTE',
-      hora: '10:15 AM',
-      personas_detectadas: 0,
-      evidencia_url: 'https://images.unsplash.com/photo-1527192491265-7e15c55b1ed2?auto=format&fit=crop&w=800&q=80',
-      estado: 'RESUELTA',
-      tags_ia: ['Módulo Libre'],
-    },
-  ]);
+  // 3. Alertas e Incidencias (Sin datos de prueba)
+  const [alertas, setAlertas] = useState([]);
 
-  // 3. Lista de Espera Inteligente
-  const [listaEspera, setListaEspera] = useState([
-    {
-      id: 1,
-      nombre: 'Andrea Ruiz',
-      codigo: 'U20199821',
-      sala_deseada: 'Sala 104',
-      integrantes: 4,
-      prioridad: 1,
-      estado: 'EN_ESPERA',
-      tiempo_espera_min: 12,
-    },
-    {
-      id: 2,
-      nombre: 'Jorge Allaga',
-      codigo: 'U18274563',
-      sala_deseada: 'Sala 102',
-      integrantes: 3,
-      prioridad: 2,
-      estado: 'EN_ESPERA',
-      tiempo_espera_min: 8,
-    },
-    {
-      id: 3,
-      nombre: 'Valeria Mendoza',
-      codigo: 'U21203491',
-      sala_deseada: 'Cualquiera',
-      integrantes: 2,
-      prioridad: 3,
-      estado: 'EN_ESPERA',
-      tiempo_espera_min: 5,
-    },
-  ]);
+  // 4. Lista de Espera Inteligente (Sin datos de prueba)
+  const [listaEspera, setListaEspera] = useState([]);
 
-  // 4. Parámetros de Configuración del Sistema
+  // 5. Reservas del Sistema (Base de Datos)
+  const [reservas, setReservas] = useState([]);
+
+  // 6. Configuración del Sistema
   const [config, setConfig] = useState({
     duracion_min_minutos: 60,
     duracion_max_minutos: 120,
-    tolerancia_abandono_minutos: 4,
+    tolerancia_abandono_minutos: 10,
     detectar_mochilas: true,
     auto_notificar_espera: true,
     umbral_confianza_ia: 0.70,
   });
 
-  // 5. Notificaciones Toast
+  // 6. Toasts
   const [toasts, setToasts] = useState([]);
 
   const addToast = (mensaje, tipo = 'success') => {
@@ -290,19 +152,151 @@ export const AppProvider = ({ children }) => {
     setToasts((prev) => [...prev, { id, mensaje, tipo }]);
     setTimeout(() => {
       setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 4000);
+    }, 4500);
   };
 
-  // Motor de Temporizador en Tiempo Real (Decrementa el tiempo del protocolo de liberación)
+  // Cargar datos sincronizados desde el backend
+  const sincronizarDatosBackend = useCallback(async () => {
+    try {
+      // 1. Cargar Salas
+      const roomsData = await api.rooms.list();
+      if (Array.isArray(roomsData) && roomsData.length > 0) {
+        setSalas(roomsData.map((r) => ({
+          ...r,
+          estado: r.estado_front || (r.estado?.codigo === 'OCUPADA' ? 'OCUPADA' : 'LIBRE'),
+        })));
+      }
+
+      // 2. Cargar Personal Institucional (Directorio de Personal y Operadores)
+      const usersData = await api.users.list();
+      if (Array.isArray(usersData)) {
+        setUsuarios(
+          usersData
+            .filter((u) => u.departamento !== 'Estudiante UTP')
+            .map((u) => ({
+              id: u.id,
+              codigo_institucional: u.codigo_institucional,
+              nombre_completo: u.nombre_completo,
+              correo: u.correo,
+              rol: u.rol?.nombre || 'OPERADOR',
+              departamento: u.departamento,
+              telefono: u.telefono,
+              estado: u.esta_activo ? 'ACTIVO' : 'INACTIVO',
+              fecha_creacion: u.creado_en ? u.creado_en.split('T')[0] : '',
+            }))
+        );
+      }
+
+      // 3. Cargar Lista de Espera
+      const waitlistData = await api.waitingList.list();
+      if (Array.isArray(waitlistData)) {
+        setListaEspera(waitlistData.map((w, idx) => ({
+          id: w.id,
+          nombre: w.nombre_estudiante || 'Estudiante UTP',
+          codigo: w.codigo_estudiante || 'U00000000',
+          sala_deseada: w.sala_deseada || 'Cualquiera',
+          integrantes: w.cantidad_integrantes,
+          prioridad: w.puntuacion_prioridad || (idx + 1),
+          estado: w.estado?.codigo || 'EN_ESPERA',
+          tiempo_espera_min: Math.max(1, Math.floor((Date.now() - new Date(w.creado_en).getTime()) / 60000)),
+        })));
+      }
+
+      // 4. Cargar Alertas
+      const alertsData = await api.alerts.list();
+      if (Array.isArray(alertsData)) {
+        setAlertas(alertsData.map((a) => ({
+          id: a.id,
+          sala_id: a.sala_id,
+          sala_codigo: a.sala_codigo || `SALA-${a.sala_id}`,
+          sala_nombre: a.sala_nombre || `Sala ${a.sala_id}`,
+          tipo: a.tipo?.codigo || 'INCIDENCIA',
+          titulo: a.tipo?.nombre || 'Incidencia de Convivencia',
+          descripcion: a.descripcion,
+          severidad: a.tipo?.severidad_defecto === 'ALTA' ? 'CRITICA' : a.tipo?.severidad_defecto || 'MEDIA',
+          hora: new Date(a.creado_en).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          personas_detectadas: a.metadatos?.personas_detectadas ?? (a.tipo?.codigo === 'SALA_ABANDONADA' ? 0 : 4),
+          evidencia_url: a.url_imagen_evidencia || 'https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=80',
+          estado: a.estado?.codigo || 'PENDIENTE',
+          tags_ia: a.metadatos?.tags_ia || ['Monitoreo IA Activo'],
+        })));
+      }
+
+      // 5. Cargar Parámetros de Configuración
+      const settingsData = await api.settings.getAll();
+      if (Array.isArray(settingsData)) {
+        const cfgObj = {};
+        settingsData.forEach((s) => {
+          if (s.clave === 'MINUTOS_TOLERANCIA_ABANDONO') cfgObj.tolerancia_abandono_minutos = Number(s.valor);
+          if (s.clave === 'DURACION_MIN_MINUTOS') cfgObj.duracion_min_minutos = Number(s.valor);
+          if (s.clave === 'DURACION_MAX_MINUTOS') cfgObj.duracion_max_minutos = Number(s.valor);
+          if (s.clave === 'DETECTAR_MOCHILAS') cfgObj.detectar_mochilas = s.valor === 'true';
+          if (s.clave === 'AUTO_NOTIFICAR_ESPERA') cfgObj.auto_notificar_espera = s.valor === 'true';
+          if (s.clave === 'UMBRAL_CONFIANZA_DETECCION_COMIDA') cfgObj.umbral_confianza_ia = parseFloat(s.valor);
+        });
+        setConfig((prev) => ({ ...prev, ...cfgObj }));
+      }
+
+      // 6. Cargar Reservas Generales desde la Base de Datos
+      const reservationsData = await api.reservations.list();
+      if (Array.isArray(reservationsData)) {
+        setReservas(reservationsData);
+      }
+    } catch (err) {
+      // Backend desconectado o en inicialización; mantiene estado local
+      console.warn('Backend aún no disponible o sin conexión. Usando estado local:', err.message);
+    }
+  }, []);
+
+  // Verificar sesión existente al arrancar
+  useEffect(() => {
+    const verificarSesion = async () => {
+      const token = localStorage.getItem('studyroom_token');
+      if (token) {
+        try {
+          const me = await api.auth.getMe();
+          if (me?.usuario) {
+            setUsuarioActual({
+              id: me.usuario.id,
+              codigo_institucional: me.usuario.codigo_institucional,
+              nombre_completo: me.usuario.nombre_completo,
+              correo: me.usuario.correo,
+              rol: me.rol || me.usuario.rol?.nombre || 'ADMINISTRADOR',
+              departamento: me.usuario.departamento,
+              telefono: me.usuario.telefono,
+            });
+            setPermisosUsuario(me.permisos || []);
+            setIsAuthenticated(true);
+            sincronizarDatosBackend();
+            return;
+          }
+        } catch (_) {
+          localStorage.removeItem('studyroom_token');
+        }
+      }
+    };
+    verificarSesion();
+  }, [sincronizarDatosBackend]);
+
+  // Motor de Temporizador en Tiempo Real
   useEffect(() => {
     const interval = setInterval(() => {
-      setSalas((prevSalas) =>
-        prevSalas.map((sala) => {
+      setSalas((prevSalas) => {
+        const hayProtocoloActivo = prevSalas.some(
+          (sala) => sala.estado === 'PROTOCOLO_LIBERACION' && sala.protocolo_segundos > 0
+        );
+        // Si no hay ninguna sala en protocolo de liberación, no modificar referencia para evitar re-renders innecesarios
+        if (!hayProtocoloActivo) {
+          return prevSalas;
+        }
+
+        return prevSalas.map((sala) => {
           if (sala.estado === 'PROTOCOLO_LIBERACION' && sala.protocolo_segundos > 0) {
             const nuevosSegundos = sala.protocolo_segundos - 1;
             if (nuevosSegundos === 0) {
-              // Liberar automáticamente la sala y reasignar a lista de espera
-              addToast(`¡Sala ${sala.nombre} liberada automáticamente por Visión Artificial! Espacio asignado a lista de espera.`, 'warning');
+              addToast(`¡Sala ${sala.nombre} liberada automáticamente por Visión Artificial! Espacio reasignado a lista de espera.`, 'warning');
+              // Llamar al endpoint de liberación si es posible
+              api.rooms.release(sala.id, 'ABANDONO_TIEMPO_EXCEDIDO', true).catch(() => {});
               return {
                 ...sala,
                 estado: 'LIBRE',
@@ -315,54 +309,237 @@ export const AppProvider = ({ children }) => {
             return { ...sala, protocolo_segundos: nuevosSegundos };
           }
           return sala;
-        })
-      );
+        });
+      });
     }, 1000);
 
     return () => clearInterval(interval);
   }, []);
 
+  // Acciones: Autenticación
+  const login = async (datosLogin) => {
+    try {
+      const res = await api.auth.login(datosLogin.identificador, datosLogin.contrasena);
+      if (res?.usuario) {
+        setUsuarioActual({
+          id: res.usuario.id,
+          codigo_institucional: res.usuario.codigo_institucional,
+          nombre_completo: res.usuario.nombre_completo,
+          correo: res.usuario.correo,
+          rol: res.usuario.rol?.nombre || 'ADMINISTRADOR',
+          departamento: res.usuario.departamento,
+          telefono: res.usuario.telefono,
+        });
+        setPermisosUsuario(res.permisos || []);
+        setIsAuthenticated(true);
+        addToast(`¡Bienvenido, ${res.usuario.nombre_completo}!`, 'success');
+        sincronizarDatosBackend();
+        return res;
+      }
+    } catch (err) {
+      console.error('Error de autenticación:', err.message);
+      setIsAuthenticated(false);
+      const errorMsg = err.message || 'Código institucional / correo o contraseña incorrectos';
+      addToast(errorMsg, 'error');
+      throw err;
+    }
+  };
+
+  const logout = () => {
+    api.auth.logout();
+    setIsAuthenticated(false);
+    addToast('Sesión cerrada correctamente.', 'warning');
+  };
+
   // Acciones: Reservar Sala
-  const reservarSala = (salaId, datosReserva) => {
-    setSalas((prev) =>
-      prev.map((s) => {
-        if (s.id === salaId) {
-          return {
-            ...s,
-            estado: 'OCUPADA',
-            ocupantes_actuales: datosReserva.integrantes || 2,
-            tiempo_restante_min: datosReserva.duracion || 60,
-            reserva_actual: {
-              id: `RES-${Date.now().toString().slice(-4)}`,
-              estudiante: datosReserva.nombre_estudiante,
-              codigo_alumno: datosReserva.codigo_estudiante,
-              integrantes: datosReserva.integrantes || 2,
-              hora_inicio: '10:00',
-              hora_fin: '11:00',
-              validado_ia: true,
-            },
-          };
-        }
-        return s;
-      })
-    );
-    addToast(`Reserva confirmada en Sala ${salaId} para ${datosReserva.codigo_estudiante}`, 'success');
+  const reservarSala = async (salaId, datosReserva) => {
+    try {
+      const fechaBase = datosReserva.fecha || new Date().toISOString().split('T')[0];
+      const horaInicioStr = datosReserva.hora_inicio || '10:00';
+      const fechaInicio = new Date(`${fechaBase}T${horaInicioStr.padStart(5, '0')}:00`);
+      const duracionMin = Number(datosReserva.duracion) || 60;
+      const fechaFin = new Date(fechaInicio.getTime() + duracionMin * 60000);
+
+      await api.reservations.create({
+        sala_id: Number(salaId),
+        cantidad_integrantes: Number(datosReserva.integrantes) || 1,
+        hora_inicio: fechaInicio.toISOString(),
+        hora_fin: fechaFin.toISOString(),
+        notas: datosReserva.notas || 'Reserva presencial',
+        codigo_estudiante: datosReserva.codigo_estudiante?.toUpperCase().trim(),
+        nombre_estudiante: datosReserva.nombre_estudiante || datosReserva.codigo_estudiante?.toUpperCase().trim(),
+        integrantes_secundarios: datosReserva.integrantes_secundarios || [],
+      });
+      addToast(`Reserva confirmada en Sala ${salaId} para código ${datosReserva.codigo_estudiante}`, 'success');
+      await sincronizarDatosBackend();
+    } catch (err) {
+      console.error('Error al registrar reserva en el backend:', err);
+      addToast(err.message || 'Error al guardar la reserva en la base de datos', 'error');
+      throw err;
+    }
   };
 
-  // Acciones: Liberar Sala Manualmente
-  const liberarSala = (salaId) => {
-    setSalas((prev) =>
-      prev.map((s) =>
-        s.id === salaId
-          ? { ...s, estado: 'LIBRE', protocolo_segundos: 0, tiempo_restante_min: 0, reserva_actual: null, ocupantes_actuales: 0 }
-          : s
-      )
-    );
-    addToast(`Sala ${salaId} liberada y disponible inmediatamente.`, 'success');
+  // Acciones: Añadir Estudiante a Reserva Activa
+  const agregarEstudianteASala = async (salaId, codigoEstudiante) => {
+    try {
+      const sala = salas.find((s) => s.id === salaId);
+      const reservaDbId = sala?.reserva_actual?.reserva_db_id;
+      if (!reservaDbId) {
+        throw new Error('No se encontró una reserva activa en esta sala.');
+      }
+      const codClean = codigoEstudiante.toUpperCase().trim();
+      const res = await api.reservations.addMember(reservaDbId, codClean);
+      addToast(res.mensaje || `Estudiante ${codClean} agregado con éxito a la sala.`, 'success');
+      await sincronizarDatosBackend();
+    } catch (err) {
+      console.error('Error al agregar estudiante:', err);
+      addToast(err.message || 'Error al agregar estudiante a la sala', 'error');
+      throw err;
+    }
   };
 
-  // Simulación: Iniciar abandono de sala (Computer Vision detecta 0 personas en sala con reserva)
-  const simularAbandonoSala = (salaId) => {
+  // Acciones: Cancelar / Liberar Reserva Específica
+  const cancelarReserva = async (reservaId, motivo = 'Cancelación por operador') => {
+    try {
+      await api.reservations.cancel(reservaId, motivo);
+      addToast(`Reserva cancelada y sala liberada en la base de datos.`, 'success');
+      await sincronizarDatosBackend();
+    } catch (err) {
+      console.error('Error backend cancelando reserva:', err);
+      addToast(err.message || 'Error al cancelar reserva en la base de datos', 'error');
+      throw err;
+    }
+  };
+
+  // Acciones: Liberar Sala
+  const liberarSala = async (salaId, motivo = 'SALIDA_MANUAL') => {
+    try {
+      await api.rooms.release(salaId, motivo, true);
+      addToast(`Sala ${salaId} liberada y reasignada a lista de espera.`, 'success');
+      await sincronizarDatosBackend();
+    } catch (err) {
+      console.warn('Liberación backend falló, aplicando cambio local:', err.message);
+      setSalas((prev) =>
+        prev.map((s) =>
+          s.id === salaId
+            ? { ...s, estado: 'LIBRE', protocolo_segundos: 0, tiempo_restante_min: 0, reserva_actual: null, ocupantes_actuales: 0 }
+            : s
+        )
+      );
+      addToast(`Sala ${salaId} liberada y disponible inmediatamente.`, 'success');
+    }
+  };
+
+  // Acciones: Usuarios
+  const crearUsuario = async (nuevoUser) => {
+    try {
+      const rolMap = {
+        ADMINISTRADOR: 1,
+        SUPERVISOR: 2,
+        OPERADOR: 3,
+        SEGURIDAD: 4,
+        RECEPCION_BIBLIOTECA: 5,
+      };
+      await api.users.create({
+        codigo_institucional: nuevoUser.codigo_institucional,
+        nombre_completo: nuevoUser.nombre_completo,
+        correo: nuevoUser.correo,
+        password: 'password123',
+        rol_id: rolMap[nuevoUser.rol] || 3,
+        departamento: nuevoUser.departamento,
+        telefono: nuevoUser.telefono,
+        esta_activo: nuevoUser.estado === 'ACTIVO',
+      });
+      addToast(`Personal ${nuevoUser.nombre_completo} creado con éxito.`, 'success');
+      sincronizarDatosBackend();
+    } catch (err) {
+      console.warn('Fallo creación usuario en backend:', err.message);
+      const id = Date.now();
+      const usuarioCreado = {
+        id,
+        ...nuevoUser,
+        fecha_creacion: new Date().toISOString().split('T')[0],
+      };
+      setUsuarios((prev) => [usuarioCreado, ...prev]);
+      addToast(`Usuario ${nuevoUser.nombre_completo} registrado (modo local).`, 'success');
+    }
+  };
+
+  const actualizarUsuario = async (id, datosActualizados) => {
+    try {
+      const rolMap = {
+        ADMINISTRADOR: 1,
+        SUPERVISOR: 2,
+        OPERADOR: 3,
+        SEGURIDAD: 4,
+        RECEPCION_BIBLIOTECA: 5,
+      };
+      await api.users.update(id, {
+        nombre_completo: datosActualizados.nombre_completo,
+        correo: datosActualizados.correo,
+        departamento: datosActualizados.departamento,
+        telefono: datosActualizados.telefono,
+        rol_id: datosActualizados.rol ? rolMap[datosActualizados.rol] : undefined,
+        esta_activo: datosActualizados.estado ? datosActualizados.estado === 'ACTIVO' : undefined,
+      });
+      addToast('Datos del personal actualizados con éxito.', 'success');
+      sincronizarDatosBackend();
+    } catch (err) {
+      setUsuarios((prev) =>
+        prev.map((u) => (u.id === id ? { ...u, ...datosActualizados } : u))
+      );
+      addToast('Datos de usuario actualizados.', 'success');
+    }
+  };
+
+  const cambiarEstadoUsuario = async (id) => {
+    try {
+      await api.users.toggleStatus(id);
+      addToast('Estado de usuario modificado en el sistema.', 'warning');
+      sincronizarDatosBackend();
+    } catch (err) {
+      setUsuarios((prev) =>
+        prev.map((u) => {
+          if (u.id === id) {
+            const nuevoEstado = u.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
+            addToast(`Estado de usuario cambiado a ${nuevoEstado}`, 'warning');
+            return { ...u, estado: nuevoEstado };
+          }
+          return u;
+        })
+      );
+    }
+  };
+
+  // Acciones: Alertas e Incidencias
+  const resolverAlerta = async (id, accion = 'CONFIRMAR_LIBERACION', motivo = 'Atendido por supervisor') => {
+    try {
+      await api.alerts.resolve(id, accion, motivo);
+      addToast(`Alerta resuelta con acción: ${accion}`, 'success');
+      sincronizarDatosBackend();
+    } catch (err) {
+      setAlertas((prev) => prev.filter((a) => a.id !== id));
+      addToast(`Alerta atendida con éxito.`, 'success');
+    }
+  };
+
+  const descartarAlerta = async (id) => {
+    try {
+      await api.alerts.discard(id);
+      addToast('Alerta descartada como falso positivo.', 'warning');
+      sincronizarDatosBackend();
+    } catch (err) {
+      setAlertas((prev) => prev.filter((a) => a.id !== id));
+      addToast('Alerta descartada.', 'warning');
+    }
+  };
+
+  // Acciones: Simulador
+  const simularAbandonoSala = async (salaId) => {
+    try {
+      await api.simulator.triggerEvent('ABANDONO_SALA', salaId);
+    } catch (_) {}
+    
     setSalas((prev) =>
       prev.map((s) =>
         s.id === salaId
@@ -370,14 +547,13 @@ export const AppProvider = ({ children }) => {
           : s
       )
     );
-    // Registrar Alerta
     const nuevaAlerta = {
       id: Date.now(),
       sala_codigo: `SALA-${salaId}`,
       sala_nombre: `Sala ${salaId}`,
       tipo: 'PROTOCOLO_SALA_LIBRE',
       titulo: `Detección de Sala Desocupada en Sala ${salaId}`,
-      descripcion: `Cámara IA detectó 0 ocupantes con reserva activa. Temporizador de liberación automática iniciado (${config.tolerancia_abandono_minutos} min).`,
+      descripcion: `Cámara IA detectó 0 ocupantes con reserva activa. Temporizador de liberación automática activado (${config.tolerancia_abandono_minutos} min).`,
       severidad: 'CRITICA',
       hora: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       personas_detectadas: 0,
@@ -389,8 +565,11 @@ export const AppProvider = ({ children }) => {
     addToast(`[IA Visión] Abandono detectado en Sala ${salaId}. Protocolo activado.`, 'error');
   };
 
-  // Simulación: Alimento Prohibido Detectado
-  const simularDeteccionComida = (salaId) => {
+  const simularDeteccionComida = async (salaId) => {
+    try {
+      await api.simulator.triggerEvent('COMIDA_DETECTADA', salaId);
+    } catch (_) {}
+
     const nuevaAlerta = {
       id: Date.now(),
       sala_codigo: `SALA-${salaId}`,
@@ -406,88 +585,40 @@ export const AppProvider = ({ children }) => {
       tags_ia: ['Snack / Comida Detectada (92%)', 'Bebida'],
     };
     setAlertas((prev) => [nuevaAlerta, ...prev]);
-    addToast(`[IA Visión] Infracción de convivencia: Alimentos detectados en Sala ${salaId}`, 'warning');
+    addToast(`[IA Visión] Infracción: Alimentos detectados en Sala ${salaId}`, 'warning');
   };
 
-  // Simulación: Recibir reserva externa de la app universitaria
-  const simularReservaUniversitaria = () => {
-    const salaLibre = salas.find((s) => s.estado === 'LIBRE');
-    if (!salaLibre) {
-      addToast('No hay salas libres disponibles. Estudiante añadido a Lista de Espera.', 'warning');
-      setListaEspera((prev) => [
-        ...prev,
-        {
-          id: Date.now(),
-          nombre: 'Nuevo Alumno UTP',
-          codigo: `U20${Math.floor(100000 + Math.random() * 900000)}`,
-          sala_deseada: 'Cualquiera',
-          integrantes: 3,
-          prioridad: prev.length + 1,
-          estado: 'EN_ESPERA',
-          tiempo_espera_min: 1,
-        },
-      ]);
-      return;
-    }
-    reservarSala(salaLibre.id, {
-      nombre_estudiante: 'Estudiante App UTP Móvil',
-      codigo_estudiante: `U20${Math.floor(100000 + Math.random() * 900000)}`,
-      integrantes: 4,
-      duracion: 60,
-    });
-  };
-
-  // Acciones de Autenticación
-  const login = (datosLogin) => {
-    setIsAuthenticated(true);
-    // Si viene código o correo, actualizamos el nombre simulado
-    if (datosLogin?.identificador) {
-      const idClean = datosLogin.identificador.toUpperCase().trim();
-      const userFound = usuarios.find(
-        (u) => u.codigo_institucional === idClean || u.correo.toUpperCase() === idClean
-      );
-      if (userFound) {
-        setUsuarioActual(userFound);
+  const simularReservaUniversitaria = async () => {
+    try {
+      const res = await api.simulator.triggerEvent('RESERVA_EXTERNA', 1);
+      addToast(res.mensaje || 'Reserva externa universitaria procesada.', 'success');
+      sincronizarDatosBackend();
+    } catch (_) {
+      const salaLibre = salas.find((s) => s.estado === 'LIBRE');
+      if (!salaLibre) {
+        addToast('No hay salas libres disponibles. Estudiante añadido a Lista de Espera.', 'warning');
+        setListaEspera((prev) => [
+          ...prev,
+          {
+            id: Date.now(),
+            nombre: 'Nuevo Alumno UTP',
+            codigo: `U20${Math.floor(100000 + Math.random() * 900000)}`,
+            sala_deseada: 'Cualquiera',
+            integrantes: 3,
+            prioridad: prev.length + 1,
+            estado: 'EN_ESPERA',
+            tiempo_espera_min: 1,
+          },
+        ]);
+        return;
       }
+      reservarSala(salaLibre.id, {
+        nombre_estudiante: 'Estudiante App UTP Móvil',
+        codigo_estudiante: `U20${Math.floor(100000 + Math.random() * 900000)}`,
+        integrantes: 4,
+        duracion: 60,
+      });
     }
-    addToast('¡Bienvenido al Sistema de Gestión de Salas de Estudio UTP!', 'success');
-  };
-
-  const logout = () => {
-    setIsAuthenticated(false);
-    addToast('Sesión cerrada correctamente.', 'warning');
-  };
-
-  // Acciones de Gestión de Usuarios
-  const crearUsuario = (nuevoUser) => {
-    const id = Date.now();
-    const usuarioCreado = {
-      id,
-      ...nuevoUser,
-      fecha_creacion: new Date().toISOString().split('T')[0],
-    };
-    setUsuarios((prev) => [usuarioCreado, ...prev]);
-    addToast(`Usuario ${nuevoUser.nombre_completo} registrado con éxito.`, 'success');
-  };
-
-  const actualizarUsuario = (id, datosActualizados) => {
-    setUsuarios((prev) =>
-      prev.map((u) => (u.id === id ? { ...u, ...datosActualizados } : u))
-    );
-    addToast('Datos de usuario actualizados.', 'success');
-  };
-
-  const cambiarEstadoUsuario = (id) => {
-    setUsuarios((prev) =>
-      prev.map((u) => {
-        if (u.id === id) {
-          const nuevoEstado = u.estado === 'ACTIVO' ? 'INACTIVO' : 'ACTIVO';
-          addToast(`Estado de usuario cambiado a ${nuevoEstado}`, 'warning');
-          return { ...u, estado: nuevoEstado };
-        }
-        return u;
-      })
-    );
   };
 
   return (
@@ -495,6 +626,7 @@ export const AppProvider = ({ children }) => {
       value={{
         isAuthenticated,
         usuarioActual,
+        permisosUsuario,
         usuarios,
         login,
         logout,
@@ -502,21 +634,27 @@ export const AppProvider = ({ children }) => {
         actualizarUsuario,
         cambiarEstadoUsuario,
         salas,
+        reservas,
         alertas,
         listaEspera,
         config,
         setConfig,
         reservarSala,
+        cancelarReserva,
+        agregarEstudianteASala,
         liberarSala,
+        resolverAlerta,
+        descartarAlerta,
         simularAbandonoSala,
         simularDeteccionComida,
         simularReservaUniversitaria,
+        sincronizarDatosBackend,
         addToast,
         toasts,
       }}
     >
       {children}
-      {/* Contenedor de Notificaciones Toast */}
+      {/* Contenedor de Toasts */}
       <div className="toast-container">
         {toasts.map((toast) => (
           <div key={toast.id} className={`toast ${toast.tipo}`}>

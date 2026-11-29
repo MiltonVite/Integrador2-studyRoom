@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Sidebar } from './components/Sidebar';
 import { Navbar } from './components/Navbar';
-import { ModalSimulador } from './components/ModalSimulador';
 import { DashboardPage } from './pages/DashboardPage';
 import { ReservasPage } from './pages/ReservasPage';
 import { CamarasPage } from './pages/CamarasPage';
@@ -17,7 +16,6 @@ import { puedeAccederTab } from './utils/permisos';
 const MainLayout = () => {
   const { isAuthenticated, usuarioActual } = useApp();
   const [activeTab, setActiveTab] = useState('dashboard');
-  const [simuladorOpen, setSimuladorOpen] = useState(false);
 
   // Asegurar que si el usuario no tiene permiso para el tab actual, vuelva a dashboard
   React.useEffect(() => {
@@ -37,12 +35,14 @@ const MainLayout = () => {
       <Sidebar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        onOpenSimulador={() => setSimuladorOpen(true)}
       />
 
       {/* Contenido Principal */}
       <div className="main-content">
-        <Navbar onNavigateToCamaras={() => setActiveTab('camaras')} />
+        <Navbar
+          onNavigateToCamaras={() => setActiveTab('camaras')}
+          onNavigateToTab={(tab) => setActiveTab(tab)}
+        />
 
         {/* Renderizado de Vistas según Tab activo y Permisos de Rol */}
         {activeTab === 'dashboard' && (
@@ -59,12 +59,6 @@ const MainLayout = () => {
         {activeTab === 'usuarios' && puedeAccederTab(usuarioActual?.rol, 'usuarios') && <UsuariosPage />}
         {activeTab === 'configuracion' && puedeAccederTab(usuarioActual?.rol, 'configuracion') && <ConfiguracionPage />}
       </div>
-
-      {/* Modal de Simulación de Visión Artificial e Integración */}
-      <ModalSimulador
-        isOpen={simuladorOpen}
-        onClose={() => setSimuladorOpen(false)}
-      />
     </div>
   );
 };

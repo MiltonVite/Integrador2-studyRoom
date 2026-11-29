@@ -6,15 +6,14 @@ import {
   Camera,
   AlertTriangle,
   Settings,
-  Sparkles,
   LogOut,
   GraduationCap,
   UserCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { puedeAccederTab, tienePermiso, PERMISOS } from '../utils/permisos';
+import { puedeAccederTab } from '../utils/permisos';
 
-export const Sidebar = ({ activeTab, setActiveTab, onOpenSimulador }) => {
+export const Sidebar = ({ activeTab, setActiveTab }) => {
   const { usuarioActual, logout } = useApp();
 
   const allNavItems = [
@@ -24,7 +23,7 @@ export const Sidebar = ({ activeTab, setActiveTab, onOpenSimulador }) => {
     { id: 'espera', label: 'Lista de Espera', icon: Users },
     { id: 'alertas', label: 'Incidencias IA', icon: AlertTriangle },
     { id: 'usuarios', label: 'Personal', icon: UserCheck },
-    { id: 'configuracion', label: 'Configuración', icon: Settings },
+    { id: 'configuracion', label: 'Gestión de Salas', icon: Settings },
   ];
 
   // Filtrar elementos según la matriz de permisos del rol del usuario actual
@@ -36,14 +35,9 @@ export const Sidebar = ({ activeTab, setActiveTab, onOpenSimulador }) => {
     switch (rol) {
       case 'ADMINISTRADOR':
         return 'Administrador de Campus';
-      case 'SUPERVISOR':
-        return 'Supervisor de Campus';
-      case 'OPERADOR':
-        return 'Operador de Monitoreo';
-      case 'SEGURIDAD':
-        return 'Seguridad de Campus';
+      case 'BIBLIOTECARIO':
       case 'RECEPCION_BIBLIOTECA':
-        return 'Recepción / Biblioteca';
+        return 'Bibliotecario de Campus';
       default:
         return 'Personal UTP';
     }
@@ -80,15 +74,8 @@ export const Sidebar = ({ activeTab, setActiveTab, onOpenSimulador }) => {
         })}
       </nav>
 
-      {/* User Card & Simulator in Footer */}
+      {/* User Card in Footer */}
       <div className="sidebar-footer">
-        {tienePermiso(usuarioActual?.rol, PERMISOS.USAR_SIMULADOR) && (
-          <button className="sim-pill-btn" onClick={onOpenSimulador}>
-            <Sparkles size={15} color="#c8102e" />
-            <span>Simulador de Eventos</span>
-          </button>
-        )}
-
         <div className="user-profile-box">
           <div className="user-profile-name">{usuarioActual?.nombre_completo || 'Personal UTP'}</div>
           <div className="user-profile-id">{usuarioActual?.codigo_institucional || 'UTP-001'}</div>

@@ -1,12 +1,13 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { X, UserPlus, Shield, Mail, Phone, BookOpen, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { X, UserPlus, Shield, Mail, Phone, BookOpen, AlertCircle, CheckCircle2, Lock, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { usuarioFormSchema } from '../schemas/usuarioSchema';
 
 export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
   const { crearUsuario, actualizarUsuario } = useApp();
+  const [showPassword, setShowPassword] = useState(false);
 
   const isEditing = Boolean(usuarioAEditar);
 
@@ -24,7 +25,8 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
       codigo_institucional: '',
       nombre_completo: '',
       correo: '',
-      rol: 'OPERADOR',
+      password: '',
+      rol: 'BIBLIOTECARIO',
       departamento: '',
       telefono: '',
       estado: 'ACTIVO',
@@ -33,11 +35,13 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
 
   useEffect(() => {
     if (!isOpen) return;
+    setShowPassword(false);
     if (usuarioAEditar) {
       reset({
         codigo_institucional: usuarioAEditar.codigo_institucional,
         nombre_completo: usuarioAEditar.nombre_completo,
         correo: usuarioAEditar.correo,
+        password: '',
         rol: usuarioAEditar.rol,
         departamento: usuarioAEditar.departamento || '',
         telefono: usuarioAEditar.telefono || '',
@@ -48,7 +52,8 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
         codigo_institucional: '',
         nombre_completo: '',
         correo: '',
-        rol: 'OPERADOR',
+        password: '',
+        rol: 'BIBLIOTECARIO',
         departamento: '',
         telefono: '',
         estado: 'ACTIVO',
@@ -69,10 +74,14 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
   };
 
   const onSubmit = (data) => {
+    const payload = { ...data };
+    if (isEditing && (!payload.password || payload.password.trim() === '')) {
+      delete payload.password;
+    }
     if (isEditing) {
-      actualizarUsuario(usuarioAEditar.id, data);
+      actualizarUsuario(usuarioAEditar.id, payload);
     } else {
-      crearUsuario(data);
+      crearUsuario(payload);
     }
     onClose();
   };
@@ -128,9 +137,7 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
                 </label>
                 <select className="form-select" {...register('rol')}>
                   <option value="ADMINISTRADOR">Administrador de Campus</option>
-                  <option value="OPERADOR">Operador de Salas / TI</option>
-                  <option value="SUPERVISOR">Supervisor de Campus</option>
-                  <option value="RECEPCION_BIBLIOTECA">Recepción / Biblioteca</option>
+                  <option value="BIBLIOTECARIO">Bibliotecario / Recepción</option>
                 </select>
               </div>
             </div>
@@ -187,7 +194,57 @@ export const ModalNuevoUsuario = ({ isOpen, onClose, usuarioAEditar }) => {
               </div>
             </div>
 
-            {/* 4. Departamento y Estado */}
+            {/* 4. Contraseña / Cambio de Contraseña */}
+            <div className="form-group">
+              <label className="form-label">
+                {isEditing ? 'Cambiar Contraseña (Opcional)' : 'Contraseña de Acceso'}
+                {!isEditing && <span style={{ color: '#c8102e' }}> *</span>}
+              </label>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  className={`form-input ${errors.password ? 'input-error' : ''}`}
+                  placeholder={
+                    isEditing
+                      ? 'Dejar vacío para conservar la contraseña actual (ej: 123456)'
+                      : 'Mínimo 6 caracteres (ej: 123456)'
+                  }
+                  style={{ paddingRight: '40px' }}
+                  {...register('password')}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  style={{
+                    position: 'absolute',
+                    right: '10px',
+                    background: 'none',
+                    border: 'none',
+                    color: '#64748b',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: '4px',
+                  }}
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {errors.password ? (
+                <span className="form-error-text">
+                  <AlertCircle size={13} /> {errors.password.message}
+                </span>
+              ) : (
+                <span className="form-helper-text">
+                  {isEditing
+                    ? 'Si ingresas una nueva contraseña, se actualizará en base de datos. Dejar vacío si no deseas cambiarla.'
+                    : 'Contraseña para iniciar sesión institucionalmente (mínimo 6 caracteres).'}
+                </span>
+              )}
+            </div>
+
+            {/* 5. Departamento y Estado */}
             <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '12px' }}>
               <div className="form-group">
                 <label className="form-label">Área o Departamento</label>

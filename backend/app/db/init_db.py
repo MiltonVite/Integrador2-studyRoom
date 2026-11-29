@@ -58,6 +58,7 @@ def init_db(db: Session, engine) -> None:
         ("OPERADOR", "Monitoreo de cámaras, protocolo de liberación de salas y visualización"),
         ("SEGURIDAD", "Recepción de alertas de convivencia y presencia de alimentos en tiempo real"),
         ("RECEPCION_BIBLIOTECA", "Atención en módulo, consulta de salas y gestión de lista de espera"),
+        ("BIBLIOTECARIO", "Gestión de biblioteca, confirmación de ingreso a salas y control de reservas"),
     ]
     roles_map = {}
     for nombre, descripcion in roles_data:
@@ -73,6 +74,7 @@ def init_db(db: Session, engine) -> None:
         ("VER_DASHBOARD", "Visualizar Dashboard General", "DASHBOARD", "Acceso a métricas KPI y estado general de salas"),
         ("VER_RESERVAS", "Consultar Calendario de Reservas", "RESERVAS", "Visualizar la matriz de reservas programadas"),
         ("CREAR_RESERVA", "Registrar Nueva Reserva Presencial", "RESERVAS", "Crear reservas manuales en módulo de atención"),
+        ("CONFIRMAR_INGRESO", "Confirmar Llegada de Alumnos a Sala", "RESERVAS", "Permite al bibliotecario dar el check-in e iniciar el tiempo de la sala"),
         ("LIBERAR_SALA", "Ejecutar Liberación de Sala", "SALAS", "Liberar salas por protocolo de abandono o acción manual"),
         ("VER_CAMARAS", "Visualizar Cámaras en Tiempo Real", "CAMARAS", "Monitoreo de streaming RTSP y cajas delimitadoras IA"),
         ("VER_LISTA_ESPERA", "Consultar Lista de Espera", "ESPERA", "Ver estudiantes en cola de espera prioritaria"),
@@ -110,8 +112,12 @@ def init_db(db: Session, engine) -> None:
             "VER_DASHBOARD", "VER_CAMARAS", "VER_INCIDENCIAS_IA"
         ],
         "RECEPCION_BIBLIOTECA": [
-            "VER_DASHBOARD", "VER_RESERVAS", "CREAR_RESERVA",
-            "VER_LISTA_ESPERA", "ASIGNAR_LISTA_ESPERA"
+            "VER_DASHBOARD", "VER_RESERVAS", "CREAR_RESERVA", "CONFIRMAR_INGRESO",
+            "LIBERAR_SALA", "VER_LISTA_ESPERA", "ASIGNAR_LISTA_ESPERA", "VER_CAMARAS"
+        ],
+        "BIBLIOTECARIO": [
+            "VER_DASHBOARD", "VER_RESERVAS", "CREAR_RESERVA", "CONFIRMAR_INGRESO",
+            "LIBERAR_SALA", "VER_LISTA_ESPERA", "ASIGNAR_LISTA_ESPERA", "VER_CAMARAS"
         ],
     }
     for rol_nombre, perms in matriz_asignaciones.items():
@@ -125,8 +131,10 @@ def init_db(db: Session, engine) -> None:
             if not rp:
                 db.add(RolePermission(rol_id=rol.id, permiso_id=p.id))
 
-    # 4. SUPERUSUARIO ADMINISTRADOR INICIAL (Para ingresar y crear más personal)
-    default_password_hash = get_password_hash("admin123")
+    # 4. CUENTAS DE PERSONAL PRINCIPALES (ADMINISTRADOR Y BIBLIOTECARIO)
+    default_password_hash = get_password_hash("123456")
+
+    # 4.1 Super Administrador
     admin_user = db.query(User).filter(User.codigo_institucional == "ADM001").first()
     if not admin_user:
         admin_user = User(
@@ -141,10 +149,30 @@ def init_db(db: Session, engine) -> None:
         )
         db.add(admin_user)
     else:
-        # Asegurar que siempre tenga el hash correcto de 'admin123' y esté activo
         admin_user.password_hash = default_password_hash
         admin_user.esta_activo = True
         admin_user.eliminado_en = None
+
+    # 4.2 Bibliotecario de Campus
+    rol_biblio = roles_map.get("BIBLIOTECARIO") or roles_map["RECEPCION_BIBLIOTECA"]
+    biblio_user = db.query(User).filter(User.codigo_institucional == "BIB001").first()
+    if not biblio_user:
+        biblio_user = User(
+            codigo_institucional="BIB001",
+            nombre_completo="Lic. Rosa Bibliotecaria",
+            correo="biblioteca@utp.edu.pe",
+            password_hash=default_password_hash,
+            rol_id=rol_biblio.id,
+            departamento="Biblioteca y Salas de Estudio",
+            telefono="+51987112233",
+            esta_activo=True
+        )
+        db.add(biblio_user)
+    else:
+        biblio_user.password_hash = default_password_hash
+        biblio_user.rol_id = rol_biblio.id
+        biblio_user.esta_activo = True
+        biblio_user.eliminado_en = None
 
     # Limpieza segura: Reasignar reservas de estudiantes previos al admin y removerlos del directorio de personal
     try:
@@ -329,7 +357,7 @@ def init_db(db: Session, engine) -> None:
     # 14. CONFIGURACIONES DEL SISTEMA
     configs_data = [
         ("MINUTOS_TOLERANCIA_ABANDONO", "10", "Tiempo en minutos con sala vacía antes de liberarla automáticamente"),
-        ("MINUTOS_GRACIA_NO_ASISTENCIA", "15", "Tolerancia máxima para presentarse tras la hora de inicio"),
+        ("MINUTOS_GRACIA_NO_ASISTENCIA", "10", "Tolerancia máxima de 10 minutos para iniciar la sala tras la hora de inicio"),
         ("MINUTOS_RESPUESTA_LISTA_ESPERA", "5", "Tiempo otorgado al estudiante en cola para aceptar"),
         ("UMBRAL_CONFIANZA_DETECCION_COMIDA", "0.65", "Confianza mínima de detección de comida/bebida"),
         ("INTERVALO_ANALISIS_SEGUNDOS", "10", "Frecuencia de captura y procesamiento en segundos"),

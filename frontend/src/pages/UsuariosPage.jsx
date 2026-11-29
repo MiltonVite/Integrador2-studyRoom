@@ -39,13 +39,14 @@ export const UsuariosPage = () => {
     });
   }, [usuarios, searchTerm, rolFiltro]);
 
-  // Contadores KPI de Personal
+  // Contadores KPI de Personal (Administrador y Bibliotecario)
   const stats = useMemo(() => {
     return {
       total: usuarios.length,
       administradores: usuarios.filter((u) => u.rol === 'ADMINISTRADOR').length,
-      operadores: usuarios.filter((u) => u.rol === 'OPERADOR').length,
-      supervisores: usuarios.filter((u) => u.rol === 'SUPERVISOR' || u.rol === 'RECEPCION_BIBLIOTECA').length,
+      bibliotecarios: usuarios.filter(
+        (u) => u.rol === 'BIBLIOTECARIO' || u.rol === 'RECEPCION_BIBLIOTECA'
+      ).length,
       activos: usuarios.filter((u) => u.estado === 'ACTIVO').length,
     };
   }, [usuarios]);
@@ -64,12 +65,9 @@ export const UsuariosPage = () => {
     switch (rol) {
       case 'ADMINISTRADOR':
         return <span className="user-role-badge admin">Administrador</span>;
-      case 'OPERADOR':
-        return <span className="user-role-badge operator">Operador TI</span>;
-      case 'SUPERVISOR':
-        return <span className="user-role-badge teacher">Supervisor</span>;
+      case 'BIBLIOTECARIO':
       case 'RECEPCION_BIBLIOTECA':
-        return <span className="user-role-badge student">Recepción / Salas</span>;
+        return <span className="user-role-badge student">Bibliotecario</span>;
       default:
         return <span className="user-role-badge operator">Personal</span>;
     }
@@ -93,7 +91,7 @@ export const UsuariosPage = () => {
         </div>
       </div>
 
-      {/* Tarjetas KPI de Usuarios */}
+      {/* Tarjetas KPI de Usuarios (Administrador y Bibliotecario) */}
       <div className="kpi-grid">
         <div className="kpi-card">
           <div className="kpi-top-row">
@@ -119,24 +117,24 @@ export const UsuariosPage = () => {
 
         <div className="kpi-card">
           <div className="kpi-top-row">
-            <span className="kpi-label">Operadores de Salas</span>
-            <div className="kpi-icon-pill orange">
-              <Briefcase size={18} />
-            </div>
-          </div>
-          <div className="kpi-value">{stats.operadores}</div>
-          <div className="kpi-subtext">Monitoreo de cámaras y liberación</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top-row">
-            <span className="kpi-label">Supervisores & Recepción</span>
+            <span className="kpi-label">Bibliotecarios</span>
             <div className="kpi-icon-pill green">
               <UserCheck size={18} />
             </div>
           </div>
-          <div className="kpi-value">{stats.supervisores}</div>
-          <div className="kpi-subtext">{stats.activos} cuentas activas en el sistema</div>
+          <div className="kpi-value">{stats.bibliotecarios}</div>
+          <div className="kpi-subtext">Atención presencial y check-in (5 min)</div>
+        </div>
+
+        <div className="kpi-card">
+          <div className="kpi-top-row">
+            <span className="kpi-label">Cuentas Activas</span>
+            <div className="kpi-icon-pill orange">
+              <Briefcase size={18} />
+            </div>
+          </div>
+          <div className="kpi-value">{stats.activos}</div>
+          <div className="kpi-subtext">Personal con acceso habilitado</div>
         </div>
       </div>
 
@@ -150,7 +148,7 @@ export const UsuariosPage = () => {
               type="text"
               className="form-input"
               style={{ paddingLeft: '38px', width: '100%' }}
-              placeholder="Buscar por código de personal (ej: U20211045), nombre o departamento..."
+              placeholder="Buscar por código de personal (ej: ADM001, BIB001)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -158,7 +156,7 @@ export const UsuariosPage = () => {
 
           {/* Filtro de Roles */}
           <div className="severity-filter-bar" style={{ margin: 0 }}>
-            {['TODOS', 'ADMINISTRADOR', 'OPERADOR', 'SUPERVISOR', 'RECEPCION_BIBLIOTECA'].map((rol) => (
+            {['TODOS', 'ADMINISTRADOR', 'BIBLIOTECARIO'].map((rol) => (
               <button
                 key={rol}
                 className={`severity-filter-btn ${rolFiltro === rol ? 'active' : ''}`}
@@ -166,12 +164,8 @@ export const UsuariosPage = () => {
               >
                 {rol === 'TODOS'
                   ? 'Todos'
-                  : rol === 'RECEPCION_BIBLIOTECA'
-                  ? 'Recepción'
-                  : rol === 'OPERADOR'
-                  ? 'Operadores'
-                  : rol === 'SUPERVISOR'
-                  ? 'Supervisores'
+                  : rol === 'BIBLIOTECARIO'
+                  ? 'Bibliotecarios'
                   : 'Administradores'}
               </button>
             ))}

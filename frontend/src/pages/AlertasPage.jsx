@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle,
-  Clock,
   MonitorCheck,
   DoorOpen,
   UserX,
@@ -18,6 +17,13 @@ export const AlertasPage = () => {
   const { alertas, liberarSala, resolverAlerta, descartarAlerta, addToast } = useApp();
   const [filterSeverity, setFilterSeverity] = useState('TODAS');
   const [selectedAlerta, setSelectedAlerta] = useState(alertas[0] || null);
+
+  const totalAlertas = alertas.length;
+  const totalAlertasStr = totalAlertas < 10 ? `0${totalAlertas}` : `${totalAlertas}`;
+  const liberadasIA = alertas.filter(
+    (a) => a.tipo === 'SALA_ABANDONADA' && a.estado !== 'PENDIENTE'
+  ).length;
+  const liberadasIAStr = liberadasIA < 10 ? `0${liberadasIA}` : `${liberadasIA}`;
 
   const filteredAlertas =
     filterSeverity === 'TODAS'
@@ -52,7 +58,7 @@ export const AlertasPage = () => {
       </div>
 
       {/* KPI Cards de Auditoría IA */}
-      <div className="kpi-grid">
+      <div className="kpi-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
         <div className="kpi-card">
           <div className="kpi-top-row">
             <span className="kpi-label">INCIDENCIAS HOY</span>
@@ -60,7 +66,9 @@ export const AlertasPage = () => {
               <AlertTriangle size={18} />
             </div>
           </div>
-          <div className="kpi-value" style={{ color: '#dc2626' }}>08</div>
+          <div className="kpi-value" style={{ color: totalAlertas > 0 ? '#dc2626' : '#0f172a' }}>
+            {totalAlertasStr}
+          </div>
           <span className="kpi-subtext">Reportes registrados</span>
         </div>
 
@@ -71,7 +79,9 @@ export const AlertasPage = () => {
               <DoorOpen size={18} />
             </div>
           </div>
-          <div className="kpi-value" style={{ color: '#059669' }}>05</div>
+          <div className="kpi-value" style={{ color: liberadasIA > 0 ? '#059669' : '#0f172a' }}>
+            {liberadasIAStr}
+          </div>
           <span className="kpi-subtext">Salas recuperadas por ausencia</span>
         </div>
 
@@ -84,17 +94,6 @@ export const AlertasPage = () => {
           </div>
           <div className="kpi-value" style={{ color: '#2563eb' }}>6/6</div>
           <span className="kpi-subtext">Monitores y teclados OK</span>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-top-row">
-            <span className="kpi-label">TIEMPO RESPUESTA</span>
-            <div className="kpi-icon-pill orange">
-              <Clock size={18} />
-            </div>
-          </div>
-          <div className="kpi-value">3 min</div>
-          <span className="kpi-subtext">Promedio de atención</span>
         </div>
       </div>
 

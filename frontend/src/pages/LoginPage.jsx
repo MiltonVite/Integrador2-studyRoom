@@ -49,9 +49,9 @@ export const LoginPage = ({ onLoginSuccess }) => {
 
   const handleQuickLogin = async (codigo, rol) => {
     setValue('identificador', codigo);
-    setValue('contrasena', 'admin123');
+    setValue('contrasena', '123456');
     try {
-      await login({ identificador: codigo, contrasena: 'admin123' });
+      await login({ identificador: codigo, contrasena: '123456' });
       if (onLoginSuccess) {
         onLoginSuccess();
       }
@@ -217,18 +217,70 @@ export const LoginPage = ({ onLoginSuccess }) => {
 
           {/* Separador de Acceso Directo */}
           <div className="login-divider">
-            <span>o ingresa con el superusuario del sistema</span>
+            <span>o ingresa con las cuentas institucionales configuradas</span>
           </div>
 
-          <div className="quick-access-grid" style={{ gridTemplateColumns: '1fr' }}>
+          <div className="quick-access-grid" style={{ gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            {/* Botón 1: Administrador */}
             <button
               type="button"
               className="quick-access-btn"
-              style={{ padding: '12px', border: '1.5px solid #c8102e', backgroundColor: '#fef2f2' }}
+              style={{
+                padding: '12px',
+                border: '1.5px solid #c8102e',
+                backgroundColor: '#fef2f2',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+              }}
               onClick={() => handleQuickLogin('ADM001', 'ADMINISTRADOR')}
             >
-              <strong style={{ color: '#991b1b', fontSize: '13.5px' }}>Super Administrador Inicial (ADM001)</strong>
-              <span style={{ color: '#c8102e', fontSize: '11.5px' }}>Acceso total para configurar el sistema y crear más personal</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <ShieldCheck size={16} color="#c8102e" />
+                <strong style={{ color: '#991b1b', fontSize: '13px', fontWeight: 800 }}>
+                  Administrador (ADM001)
+                </strong>
+              </div>
+              <span style={{ color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                Clave: 123456
+              </span>
+              <span style={{ color: '#334155', fontSize: '11px', fontWeight: 600 }}>
+                Control total, configuración y usuarios
+              </span>
+            </button>
+
+            {/* Botón 2: Bibliotecario */}
+            <button
+              type="button"
+              className="quick-access-btn"
+              style={{
+                padding: '12px',
+                border: '1.5px solid #1d4ed8',
+                backgroundColor: '#eff6ff',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '3px',
+              }}
+              onClick={() => handleQuickLogin('BIB001', 'BIBLIOTECARIO')}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CheckCircle2 size={16} color="#1d4ed8" />
+                <strong style={{ color: '#1e40af', fontSize: '13px', fontWeight: 800 }}>
+                  Bibliotecario (BIB001)
+                </strong>
+              </div>
+              <span style={{ color: '#0f172a', fontSize: '11px', fontWeight: 700 }}>
+                Clave: 123456
+              </span>
+              <span style={{ color: '#334155', fontSize: '11px', fontWeight: 600 }}>
+                Confirmar ingreso (5 min) y reservas
+              </span>
             </button>
           </div>
 

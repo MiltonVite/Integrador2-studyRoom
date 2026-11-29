@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getLocalDateString } from '../utils/dateUtils';
 
 /**
  * ESQUEMAS DE VALIDACIÓN ZOD - SISTEMA DE SALAS DE ESTUDIO UTP
@@ -34,7 +35,7 @@ export const crearReservaSchema = (capacidadMaxima = 6) =>
         .string({ required_error: 'La fecha es obligatoria' })
         .refine(
           (fecha) => {
-            const hoy = new Date().toISOString().split('T')[0];
+            const hoy = getLocalDateString();
             return fecha >= hoy;
           },
           { message: 'No puedes reservar en una fecha pasada' }
@@ -45,12 +46,13 @@ export const crearReservaSchema = (capacidadMaxima = 6) =>
           (hora) => {
             if (!hora) return false;
             const [h, m] = hora.split(':').map(Number);
-            const totalMin = h * 60 + m;
-            return totalMin >= 7 * 60 && totalMin <= 22 * 60;
+            return !isNaN(h) && !isNaN(m) && h >= 0 && h <= 23 && m >= 0 && m <= 59;
           },
-          { message: 'El horario de atención es de 07:00 AM a 10:00 PM' }
+          { message: 'Ingresa una hora válida en formato HH:mm' }
         ),
-      duracionMinutos: z.coerce.number().min(30).max(120, 'La duración máxima permitida es de 2 horas'),
+      duracionMinutos: z.coerce.number().refine((val) => [60, 120].includes(val), {
+        message: 'La duración debe ser de 1 hora (60 min) o 2 horas (120 min)',
+      }),
       origenReserva: z.enum(['MANUAL', 'APP_UNIVERSIDAD', 'LISTA_ESPERA_AUTO']).default('MANUAL'),
       notas: z.string().optional(),
       integrantesExtra: z
@@ -106,11 +108,46 @@ export const crearReservaSchema = (capacidadMaxima = 6) =>
       });
     });
 
-// 5. Esquema para Registro en Lista de Espera
-export const listaEsperaSchema = z.object({
-  codigo: codigoUTPSchema,
-  nombre: z.string().optional().default(''),
-  tipo_sala: z.string().min(1, 'Selecciona un tipo de sala'),
-  integrantes: z.coerce.number().min(1).max(8, 'Capacidad entre 1 y 8 personas'),
-  sala_deseada: z.string().default('Cualquiera'),
-});
+// 5. Esquema para Registro en Lista de Espera con códigos reales de integrantes
+export const listaEsperaSchema = z
+  .object({
+    codigo: codigoUTPSchema,
+    nombre: z.string().optional().default(''),
+    integrantesExtra: z
+      .array(
+        z.object({
+          codigo: z.string().trim(),
+        })
+      )
+      .optional()
+      .default([]),
+  })
+  .superRefine((data, ctx) => {
+    // Validar duplicidad de códigos entre titular y acompañantes
+    const setCodigos = new Set([data.codigo.toUpperCase()]);
+
+    (data.integrantesExtra || []).forEach((item, index) => {
+      if (!item.codigo || item.codigo.trim() === '') return;
+      const cod = item.codigo.toUpperCase().trim();
+
+      if (!/^U\d{8,11}$/i.test(cod)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Formato inválido (debe iniciar con U y dígitos)',
+          path: ['integrantesExtra', index, 'codigo'],
+        });
+        return;
+      }
+
+      if (setCodigos.has(cod)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: 'Código repetido en la solicitud',
+          path: ['integrantesExtra', index, 'codigo'],
+        });
+        return;
+      }
+
+      setCodigos.add(cod);
+    });
+  });

@@ -29,10 +29,15 @@ export const usuarioFormSchema = z.object({
     .string({ required_error: 'El correo es obligatorio' })
     .email('Correo inválido')
     .regex(/^[a-zA-Z0-9._%+-]+@utp\.edu\.pe$/i, 'Debe ser un correo institucional (@utp.edu.pe)'),
-  rol: z.enum(['ADMINISTRADOR', 'OPERADOR', 'SUPERVISOR', 'RECEPCION_BIBLIOTECA'], {
+  rol: z.enum(['ADMINISTRADOR', 'BIBLIOTECARIO', 'OPERADOR', 'SUPERVISOR', 'RECEPCION_BIBLIOTECA'], {
     required_error: 'Selecciona un rol de personal institucional',
   }),
   departamento: z.string().min(1, 'Ingresa el departamento o área administrativa'),
   telefono: z.string().regex(/^[0-9]{9}$/, 'El teléfono debe tener 9 dígitos').optional().or(z.literal('')),
   estado: z.enum(['ACTIVO', 'INACTIVO', 'SUSPENDIDO']).default('ACTIVO'),
+  password: z
+    .string()
+    .min(6, 'La contraseña debe tener al menos 6 caracteres')
+    .optional()
+    .or(z.literal('')),
 });

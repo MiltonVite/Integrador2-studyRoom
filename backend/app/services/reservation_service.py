@@ -95,9 +95,57 @@ class ReservationService:
             else (res_in.nombre_estudiante.strip().upper() if res_in.nombre_estudiante else "U00000000")
         )
 
+        # 7.1. Validar política institucional: Máximo 1 reserva por día por estudiante
+        fecha_inicio_dia = datetime(h_inicio.year, h_inicio.month, h_inicio.day, 0, 0, 0)
+        fecha_fin_dia = datetime(h_inicio.year, h_inicio.month, h_inicio.day, 23, 59, 59)
+        id_cancelada = estado_cancelada.id if estado_cancelada else -1
+
+        todos_los_codigos = [codigo_estudiante_clean]
+        if res_in.integrantes_secundarios:
+            for cod in res_in.integrantes_secundarios:
+                c_clean = cod.strip().upper()
+                if c_clean:
+                    if c_clean in todos_los_codigos:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"El código de estudiante {c_clean} está duplicado en la solicitud."
+                        )
+                    todos_los_codigos.append(c_clean)
+
+        for cod in todos_los_codigos:
+            # A) Verificar si el estudiante ya es titular de otra reserva ese día (no cancelada)
+            res_existente = db.query(Reservation).filter(
+                Reservation.codigo_estudiante == cod,
+                Reservation.eliminado_en.is_(None),
+                Reservation.hora_inicio >= fecha_inicio_dia,
+                Reservation.hora_inicio <= fecha_fin_dia,
+                Reservation.estado_id != id_cancelada
+            ).first()
+
+            # B) O si ya está registrado como integrante secundario de otra reserva ese día
+            if not res_existente:
+                res_existente = db.query(Reservation).join(ReservationMember).filter(
+                    ReservationMember.codigo_estudiante == cod,
+                    ReservationMember.eliminado_en.is_(None),
+                    Reservation.eliminado_en.is_(None),
+                    Reservation.hora_inicio >= fecha_inicio_dia,
+                    Reservation.hora_inicio <= fecha_fin_dia,
+                    Reservation.estado_id != id_cancelada
+                ).first()
+
+            if res_existente:
+                hora_str = res_existente.hora_inicio.strftime('%H:%M') if res_existente.hora_inicio else ''
+                nombre_sala = res_existente.sala.nombre if res_existente.sala else f"Sala {res_existente.sala_id}"
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"El estudiante {cod} ya cuenta con una reserva para el día {h_inicio.strftime('%Y-%m-%d')} ({nombre_sala} a las {hora_str}). Solo se permite 1 reserva por día por estudiante."
+                )
+
         # 8. Obtener estado inicial (CONFIRMADA o EN_USO si inicia ya)
         ahora = datetime.utcnow()
-        if h_inicio <= ahora <= h_fin:
+        now_local = datetime.now()
+        en_curso = (h_inicio <= ahora <= h_fin) or (h_inicio <= now_local <= h_fin)
+        if en_curso:
             estado_cod = "EN_USO"
             sala_estado_cod = "OCUPADA"
             hora_entrada = ahora
@@ -117,8 +165,8 @@ class ReservationService:
             estado_id=estado_res.id if estado_res else 1,
             origen_id=origen_manual.id if origen_manual else 1,
             cantidad_integrantes=res_in.cantidad_integrantes,
-            hora_inicio=res_in.hora_inicio,
-            hora_fin=res_in.hora_fin,
+            hora_inicio=h_inicio,
+            hora_fin=h_fin,
             hora_entrada=hora_entrada,
             notas=res_in.notas
         )
@@ -166,6 +214,38 @@ class ReservationService:
         ).first()
         if existente:
             raise HTTPException(status_code=400, detail="El estudiante ya está registrado como integrante en esta sala.")
+
+        # Validar política de 1 reserva por día para el acompañante a agregar
+        estado_cancelada = db.query(ReservationStatus).filter(ReservationStatus.codigo == "CANCELADA").first()
+        id_cancelada = estado_cancelada.id if estado_cancelada else -1
+        fecha_inicio_dia = datetime(reserva.hora_inicio.year, reserva.hora_inicio.month, reserva.hora_inicio.day, 0, 0, 0)
+        fecha_fin_dia = datetime(reserva.hora_inicio.year, reserva.hora_inicio.month, reserva.hora_inicio.day, 23, 59, 59)
+
+        res_otro = db.query(Reservation).filter(
+            Reservation.codigo_estudiante == codigo_clean,
+            Reservation.id != reserva_id,
+            Reservation.eliminado_en.is_(None),
+            Reservation.hora_inicio >= fecha_inicio_dia,
+            Reservation.hora_inicio <= fecha_fin_dia,
+            Reservation.estado_id != id_cancelada
+        ).first()
+
+        if not res_otro:
+            res_otro = db.query(Reservation).join(ReservationMember).filter(
+                ReservationMember.codigo_estudiante == codigo_clean,
+                Reservation.id != reserva_id,
+                ReservationMember.eliminado_en.is_(None),
+                Reservation.eliminado_en.is_(None),
+                Reservation.hora_inicio >= fecha_inicio_dia,
+                Reservation.hora_inicio <= fecha_fin_dia,
+                Reservation.estado_id != id_cancelada
+            ).first()
+
+        if res_otro:
+            raise HTTPException(
+                status_code=400,
+                detail=f"El estudiante {codigo_clean} ya cuenta con otra reserva para el día {reserva.hora_inicio.strftime('%Y-%m-%d')}. Solo se permite 1 reserva por día por estudiante."
+            )
 
         # Contar total de integrantes actuales
         total_actual = 1 + db.query(ReservationMember).filter(

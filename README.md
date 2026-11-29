@@ -69,13 +69,22 @@ El proyecto está diseñado bajo una arquitectura modular y desacoplada:
 
 ---
 
-## 🔑 Credenciales de Acceso (Superusuario Inicial)
+## 🔑 Credenciales de Acceso Oficiales (2 Roles Principales)
 
-El sistema se inicializa limpio sin datos de prueba, únicamente con el Superusuario Administrador para que el encargado pueda ingresar y registrar al personal, salas y operaciones:
+El sistema opera con dos perfiles oficiales preconfigurados para la administración y operación diaria del campus:
 
-| Perfil | Código Institucional | Correo | Contraseña | Rol / Permisos |
-| :--- | :--- | :--- | :--- | :--- |
-| **Super Administrador** | `ADM001` | `admin@universidad.edu.pe` | `admin123` | **Acceso Total** (Creación de usuarios, salas, reglas, etc.) |
+| Perfil / Cargo | Código Institucional | Correo UTP | Contraseña | Rol en Sistema | Funciones y Permisos Clave |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Super Administrador** | `ADM001` | `admin@universidad.edu.pe` | `123456` | `ADMINISTRADOR` | **Acceso Total**: Control total del campus, configuración de reglas y tolerancias, gestión de personal, reportes y supervisión integral. |
+| **Bibliotecario de Campus** | `BIB001` | `biblioteca@utp.edu.pe` | `123456` | `BIBLIOTECARIO` | **Operación de Salas**: Confirmación e inicio de sala (**Opción de Iniciar Sala con tolerancia máxima de 10 min**), reservas presenciales, control de aforo, monitoreo de cámaras y asignación de lista de espera. |
+
+> [!IMPORTANT]
+> **Protocolo de Inicio de Sala y Tolerancia de 10 Minutos:**
+> El sistema sincroniza en tiempo real con la **hora local de la PC** (`new Date()` / local time) y aplica el siguiente flujo de negocio:
+> 1. **Anticipación (> 5 minutos antes)**: La sala se mantiene en estado **`• RESERVADA`** (no ocupada). El botón **`Iniciar Sala`** permanece bloqueado con candado informando la hora exacta en que se habilitará (`5 min antes`).
+> 2. **Habilitación (5 minutos antes de la hora de reserva)**: Exactamente **5 minutos antes** de la hora de inicio, el botón **`▶ Iniciar Sala`** se activa en verde esmeralda para permitir el ingreso anticipado o validación del grupo.
+> 3. **Tolerancia y Liberación Automática (10 minutos después de la hora de reserva)**: Al llegar la hora de inicio de la reserva, corre una cuenta regresiva estricta de **10 minutos**. Si el bibliotecario no presiona **"Iniciar Sala"** dentro de esos 10 minutos, el sistema **libera la sala automáticamente**, cancela la reserva por inasistencia y la reasigna al primer postulante de la **Lista de Espera**.
+> 4. **Tiempo de Uso**: El contador de **"Tiempo restante de uso"** se descuenta **únicamente cuando la sala es formalmente iniciada**, reflejando la duración real de permanencia de los alumnos.
 
 ---
 

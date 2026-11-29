@@ -65,6 +65,14 @@ def root():
 def health_check():
     return {"status": "ok"}
 
+@app.get("/v1/models")
+def mock_openai_models():
+    """Silencia solicitudes de extensiones de navegador/IDE (Copilot, Sider, Cline, etc.) que buscan modelos de IA en el puerto 8000."""
+    return {
+        "object": "list",
+        "data": []
+    }
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=False)
